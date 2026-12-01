@@ -1,4 +1,5 @@
 import Foundation
+import OSLog
 import UIKit
 import WidgetKit
 
@@ -59,29 +60,57 @@ enum SharedCodeStore {
 
     // MARK: - 写
 
-    /// 用当前置顶记录重建快照。主 App 在置顶 / 收藏 / 删除后调用。
-    ///
-    /// 渲染在后台进行：`BarcodeImageGenerator.render` 有几十毫秒开销，
-    /// 不能让它在滚动或手势回调里同步跑。
-    static func refresh(from records: [ScanRecord]) {
-        guard let fileURL else { return }
-        let picked = records
+    /// 一条待写入快照的码。**纯值类型**：从 SwiftData 模型上取下来之后再进后台，
+    /// 避免在非主线程访问 `@Model` 对象。
+    struct Draft {
+        let id: UUID
+        let title: String
+        let value: String
+        let image: UIImage?
+        let kind: String
+        let isSensitive: Bool
+    }
+
+    /// 主线程调用：把置顶记录转成纯值。渲染与写文件交给 `write(_:)`。
+    @MainActor
+    static func drafts(from records: [ScanRecord]) -> [Draft] {
+        records
             .filter(\.isPinned)
             .sorted { $0.pinOrder < $1.pinOrder }
             .prefix(maxCount)
+            .map { record in
+                Draft(
+                    id: record.id,
+                    title: record.trimmedNote ?? record.displayTitle,
+                    value: record.rawValue,
+                    image: record.regeneratedImage ?? fallbackImage(for: record),
+                    kind: record.contentType.rawValue,
+                    isSensitive: record.contentType == .wifi
+                )
+            }
+    }
 
-        let entries: [Entry] = picked.enumerated().compactMap { index, record in
-            guard let image = record.regeneratedImage ?? fallbackImage(for: record) else { return nil }
+    /// 后台调用：压缩、编码、写进 App Group 容器，再通知组件刷新。
+    /// 整个函数只碰 `Draft` 里的值类型，可以安全地在后台队列执行。
+    private static let logger = Logger(subsystem: "com.leitorqr.app", category: "SharedCodeStore")
+
+    nonisolated static func write(_ drafts: [Draft]) {
+        guard let fileURL else {
+            Self.logger.error("shared container unavailable (app group not granted)")
+            return
+        }
+        let entries: [Entry] = drafts.enumerated().compactMap { index, draft in
+            guard let image = draft.image else { return nil }
             // 桌面大组件一屏放 4 张，每张约 120pt；480px 足够任何 @3x 屏。
             let scaled = image.scaledDown(to: 480)
             guard let data = scaled.pngData() else { return nil }
             return Entry(
-                id: record.id,
-                title: record.trimmedNote ?? record.displayTitle,
-                value: record.rawValue,
+                id: draft.id,
+                title: draft.title,
+                value: draft.value,
                 imageData: data,
-                kind: record.contentType.rawValue,
-                isSensitive: record.contentType == .wifi,
+                kind: draft.kind,
+                isSensitive: draft.isSensitive,
                 order: index
             )
         }
@@ -89,14 +118,17 @@ enum SharedCodeStore {
         do {
             let data = try JSONEncoder().encode(entries)
             try data.write(to: fileURL, options: .atomic)
-            // 快照变了才重载组件；这个调用很便宜，但没必要每次置顶都刷全部时间线。
             WidgetCenter.shared.reloadTimelines(ofKind: "com.mg.localicard.widget.quickcode")
+            WidgetCenter.shared.reloadTimelines(ofKind: "com.mg.localicard.widget.lockscreen")
+            Self.logger.info("wrote \(entries.count, privacy: .public) codes")
         } catch {
             // 快照写失败不该影响主 App：小组件显示占位，功能照常。
+            Self.logger.error("write failed: \(error.localizedDescription, privacy: .public)")
         }
     }
 
     /// 没有历史样式可重画时（比如扫来的条码），现场渲染一张默认样式的码。
+    @MainActor
     private static func fallbackImage(for record: ScanRecord) -> UIImage? {
         guard let kind = record.barcodeFormat?.barcodeKind else { return nil }
         return try? BarcodeImageGenerator.render(value: record.rawValue, kind: kind)

@@ -293,6 +293,7 @@ struct HistoryView: View {
             .onAppear {
                 seedIfNeeded()
                 seedGeneratedIfNeeded()
+                syncPinnedToWidgets()
                 openDetailIfNeeded()
                 applyDebugOptions()
                 #if DEBUG
@@ -634,12 +635,12 @@ struct HistoryView: View {
         refreshSharedCodes()
     }
 
-    /// 重建小组件读取的快照。渲染有一定开销，放后台做，不挡当前交互。
+    /// 重建小组件读取的快照。先在主线程把模型转成纯值，压缩与写文件放后台。
     private func refreshSharedCodes() {
-        let all = liveRecords
-        Task.detached(priority: .utility) {
-            SharedCodeStore.refresh(from: all)
-        }
+        let drafts = SharedCodeStore.drafts(from: liveRecords)
+        // 先同步写一次：真机上后台任务可能在 App 被挂起时取消，
+        // 快照只有几 KB，同步写的开销可以接受。
+        SharedCodeStore.write(drafts)
     }
 
     private func copyRecord(_ record: ScanRecord) {
@@ -970,19 +971,26 @@ struct HistoryView: View {
             )
             HistoryStore.save(record, in: modelContext, isPremium: true, createdAt: sample.3)
         }
-        // `LEITORQR_SEED_PINNED=1`：把前两条置顶并收藏，验收置顶区与星标。
-        if DebugLaunchOptions.seedPinned {
-            let saved = (try? modelContext.fetch(FetchDescriptor<ScanRecord>(
-                sortBy: [SortDescriptor(\.createdAt, order: .reverse)]
-            ))) ?? []
-            for (index, record) in saved.prefix(2).enumerated() {
-                record.isPinned = true
-                record.pinOrder = index
-                record.isFavorite = true
+        #endif
+    }
+
+
+    /// 与种子数据无关：每次启动都确保小组件拿到最新的置顶码。
+    private func syncPinnedToWidgets() {
+        #if DEBUG
+        if DebugLaunchOptions.seedPinned, !records.isEmpty {
+            if records.filter(\.isPinned).count < 2 {
+                for (index, record) in records.prefix(2).enumerated() {
+                    record.isPinned = true
+                    record.pinOrder = index
+                    record.isFavorite = true
+                }
+                try? modelContext.save()
             }
-            try? modelContext.save()
         }
         #endif
+        guard !records.filter(\.isPinned).isEmpty else { return }
+        refreshSharedCodes()
     }
 
     private func seedGeneratedIfNeeded() {
