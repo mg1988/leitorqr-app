@@ -119,6 +119,13 @@ struct RootTabView: View {
         .onReceive(NotificationCenter.default.publisher(for: .switchToScanTab)) { _ in
             selectedTab = .scan
         }
+        // 小组件 / 控制中心通过 `leitorqr://scan` 回到扫码页。
+        .onOpenURL { url in
+            guard url.scheme?.lowercased() == "leitorqr" else { return }
+            if url.host == "scan" || url.path == "/scan" {
+                selectedTab = .scan
+            }
+        }
         .fullScreenCover(isPresented: $paywallTrigger.isPaywallPresented) {
             NavigationStack {
                 PaywallView(showsCloseButton: true, triggerReason: paywallTrigger.triggerReason)

@@ -65,6 +65,17 @@
 	<string>Permita o acesso aos contactos para guardar os dados lidos de um código QR.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>Guarde os códigos QR que criar na sua fototeca.</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>com.mg.localicard</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>leitorqr</string>
+			</array>
+		</dict>
+	</array>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
 	<key>UILaunchScreen</key>

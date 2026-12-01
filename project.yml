@@ -26,6 +26,24 @@ settings:
     SWIFT_EMIT_LOC_STRINGS: YES
 
 targets:
+  # 小组件 / 控制中心。独立的 Extension target：相机只能在主 App 前台运行，
+  # 所以这里只提供「一键进扫码页」的入口，不共享任何用户数据（所以不需要 App Group）。
+  LeitorQRWidgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: LeitorQRWidgets
+    settings:
+      base:
+        INFOPLIST_FILE: Support/Widgets-Info.plist
+        CODE_SIGN_ENTITLEMENTS: Support/Widgets.entitlements
+        PRODUCT_BUNDLE_IDENTIFIER: com.mg.localicard.widgets
+        "DEVELOPMENT_TEAM[sdk=iphoneos*]": U4AF57UZM2
+        PRODUCT_NAME: LeitorQRWidgets
+        TARGETED_DEVICE_FAMILY: "1"
+        SKIP_INSTALL: YES
+        GENERATE_INFOPLIST_FILE: NO
+
   LeitorQR:
     type: application
     platform: iOS
@@ -55,6 +73,9 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         GENERATE_INFOPLIST_FILE: NO
+    dependencies:
+      - target: LeitorQRWidgets
+        embed: true
 
 schemes:
   LeitorQR:
