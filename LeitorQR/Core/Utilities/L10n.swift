@@ -216,6 +216,21 @@ enum L10n {
         }
     }
 
+    enum Print {
+        static var title: String { LanguageManager.localized("print.title", comment: "Imprimir") }
+        static var layout40x30: String { LanguageManager.localized("print.layout.40x30", comment: "Etiqueta 40x30mm") }
+        static var layout50x30: String { LanguageManager.localized("print.layout.50x30", comment: "Etiqueta 50x30mm") }
+        static var layoutA4Grid: String { LanguageManager.localized("print.layout.a4Grid", comment: "Folha A4 com grelha") }
+        static var layoutA4Single: String { LanguageManager.localized("print.layout.a4Single", comment: "Uma página A4") }
+        static var caption: String { LanguageManager.localized("print.caption", comment: "Mostrar legenda") }
+    }
+
+    enum Export {
+        static var pdf: String { LanguageManager.localized("export.pdf", comment: "Exportar PDF vetorial") }
+        static var svg: String { LanguageManager.localized("export.svg", comment: "Exportar SVG") }
+        static var options: String { LanguageManager.localized("export.options", comment: "Exportar") }
+    }
+
     enum Security {
         static var title: String { LanguageManager.localized("security.title", comment: "Segurança") }
         static var sectionTitle: String { LanguageManager.localized("security.section.title", comment: "Secção de segurança") }

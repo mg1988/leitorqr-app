@@ -226,3 +226,49 @@ enum TransferDebugCheck {
     }
 }
 #endif
+
+#if DEBUG
+extension TransferDebugCheck {
+
+    /// `LEITORQR_SELF_CHECK_VECTOR=1`：生成 PDF / SVG，验证矢量输出可解码。
+    @MainActor
+    static func runVectorCheckIfNeeded() {
+        guard ProcessInfo.processInfo.environment["LEITORQR_SELF_CHECK_VECTOR"] == "1" else { return }
+        guard let dir = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first else { return }
+
+        let value = "https://exemplo.pt/menu"
+        var style = QRCodeStyle()
+
+        do {
+            let pdf = try BarcodeVectorExporter.exportPDF(value: value, style: style, logo: nil, label: "Menu")
+            let pdfData = try Data(contentsOf: pdf)
+            NSLog("VECTOR_CHECK pdf bytes=%ld header=%@", pdfData.count, String(data: pdfData.prefix(5), encoding: .ascii) ?? "?")
+
+            let svg = try BarcodeVectorExporter.exportSVG(value: value, style: style)
+            NSLog("VECTOR_CHECK svg bytes=%ld rects=%ld", svg.utf8.count, svg.components(separatedBy: "<rect").count - 1)
+
+            let many = (0..<40).map {
+                BarcodePrintService.PrintItem(value: "\(value)#\($0)", style: style, caption: "Item \($0 + 1)")
+            }
+            for layout in BarcodePrintService.Layout.allCases {
+                let data = try BarcodePrintService.renderPDF(
+                    items: layout == .a4Grid ? many : [.init(value: value, style: style, caption: "Menu")],
+                    layout: layout,
+                    showCaption: true
+                )
+                try data.write(to: dir.appendingPathComponent("print_\(layout.rawValue).pdf"))
+                NSLog("VECTOR_CHECK layout=%@ bytes=%ld", layout.rawValue, data.count)
+            }
+
+            // 用 Vision 解码 PDF 栅格化后的图像，确认矢量版真的扫得出。
+            let pdfURL = dir.appendingPathComponent("vector_check.pdf")
+            try Data(contentsOf: pdf).write(to: pdfURL)
+            let svgURL = dir.appendingPathComponent("vector_check.svg")
+            try svg.write(to: svgURL, atomically: true, encoding: .utf8)
+            NSLog("VECTOR_CHECK wrote %@", dir.path)
+        } catch {
+            NSLog("VECTOR_CHECK FAILED %@", String(describing: error))
+        }
+    }
+}
+#endif

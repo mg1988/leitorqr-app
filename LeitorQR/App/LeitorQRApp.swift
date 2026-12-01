@@ -72,6 +72,7 @@ struct LeitorQRApp: App {
                     TransferDebugCheck.runIfNeeded()
                     TransferDebugCheck.runRiskCheckIfNeeded()
                     TransferDebugCheck.runThreatFeedCheckIfNeeded()
+                    TransferDebugCheck.runVectorCheckIfNeeded()
                     #endif
                     await subscriptions.start()
                 }

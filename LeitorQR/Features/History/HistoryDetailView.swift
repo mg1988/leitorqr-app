@@ -19,6 +19,14 @@ struct HistoryDetailView: View {
     /// 删除后 onDisappear 不能再对已删除的 @Model 写备注。
     @State private var didDelete = false
 
+    // 矢量导出与打印
+    @State private var exportURL: URL?
+    @State private var showExportSheet = false
+    @State private var printPDF: Data?
+    @State private var showPrintOptions = false
+    @State private var printLayout: BarcodePrintService.Layout = .label40x30
+    @State private var printWithCaption = true
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.Spacing.m) {
@@ -56,6 +64,28 @@ struct HistoryDetailView: View {
             }
         } message: {
             Text(L10n.History.deleteConfirmMessage)
+        }
+        .sheet(isPresented: $showExportSheet) {
+            if let exportURL {
+                ShareActivityView(activityItems: [exportURL])
+            }
+        }
+        // 打印版式先选，再弹系统打印面板（面板里能选打印机和份数）。
+        .confirmationDialog(L10n.Print.title, isPresented: $showPrintOptions, titleVisibility: .visible) {
+            Picker(L10n.Print.title, selection: $printLayout) {
+                ForEach(BarcodePrintService.Layout.allCases) { layout in
+                    Text(layout.localizedTitle).tag(layout)
+                }
+            }
+            Toggle(L10n.Print.caption, isOn: $printWithCaption)
+            Button(L10n.Print.title) { preparePrint() }
+            Button(L10n.Common.cancel, role: .cancel) {}
+        }
+        .sheet(item: Binding(
+            get: { printPDF.map(PrintPayload.init(data:)) },
+            set: { if $0 == nil { printPDF = nil } }
+        )) { payload in
+            AirPrintView(data: payload.data) { showPrintOptions = false }
         }
         .onAppear {
             noteText = record.note ?? ""
@@ -100,6 +130,39 @@ struct HistoryDetailView: View {
                         preview: SharePreview(record.displayTitle, image: Image(uiImage: codeImage))
                     ) {
                         Label(L10n.Result.share, systemImage: "square.and.arrow.up")
+                            .font(Theme.Typography.button)
+                            .foregroundStyle(Theme.Palette.primary)
+                            .frame(maxWidth: .infinity, minHeight: 52)
+                            .background(
+                                RoundedRectangle(cornerRadius: Theme.Radius.button, style: .continuous)
+                                    .fill(Theme.Palette.surface)
+                            )
+                            .overlay(
+                                RoundedRectangle(cornerRadius: Theme.Radius.button, style: .continuous)
+                                    .strokeBorder(Theme.Palette.border, lineWidth: 1)
+                            )
+                    }
+
+                    // 位图缩放会糊，印刷场景走矢量导出或直接打印。
+                    Menu {
+                        Button {
+                            exportVector(as: .pdf)
+                        } label: {
+                            Label(L10n.Export.pdf, systemImage: "doc.richtext")
+                        }
+                        Button {
+                            exportVector(as: .svg)
+                        } label: {
+                            Label(L10n.Export.svg, systemImage: "square.on.circle")
+                        }
+                        Divider()
+                        Button {
+                            showPrintOptions = true
+                        } label: {
+                            Label(L10n.Print.title, systemImage: "printer")
+                        }
+                    } label: {
+                        Label(L10n.Export.options, systemImage: "ellipsis.circle")
                             .font(Theme.Typography.button)
                             .foregroundStyle(Theme.Palette.primary)
                             .frame(maxWidth: .infinity, minHeight: 52)
@@ -201,6 +264,50 @@ struct HistoryDetailView: View {
         }
     }
 
+    // MARK: - 矢量导出与打印
+
+    private enum VectorFormat {
+        case pdf, svg
+    }
+
+    /// 导出 PDF / SVG。两者都复用渲染器的模块矩阵，保证和屏幕上看到的是同一张码。
+    private func exportVector(as format: VectorFormat) {
+        do {
+            let url: URL
+            switch format {
+            case .pdf:
+                url = try BarcodeVectorExporter.exportPDF(
+                    value: record.rawValue,
+                    style: record.savedStyle,
+                    logo: record.savedLogo,
+                    label: record.trimmedNote
+                )
+            case .svg:
+                let svg = try BarcodeVectorExporter.exportSVG(value: record.rawValue, style: record.savedStyle)
+                let name = "LeitorQR_\(record.id.uuidString.prefix(8)).svg"
+                url = FileManager.default.temporaryDirectory.appendingPathComponent(name)
+                try svg.write(to: url, atomically: true, encoding: .utf8)
+            }
+            exportURL = url
+            showExportSheet = true
+        } catch {
+            message = L10n.Common.error
+        }
+    }
+
+    /// 按所选版式生成 PDF，再交给系统打印面板。
+    private func preparePrint() {
+        do {
+            printPDF = try BarcodePrintService.renderPDF(
+                items: [.init(value: record.rawValue, style: record.savedStyle, caption: record.trimmedNote ?? record.displayTitle)],
+                layout: printLayout,
+                showCaption: printWithCaption
+            )
+        } catch {
+            message = L10n.Common.error
+        }
+    }
+
     private func savePhoto(_ image: UIImage) {
         message = nil
         PhotoLibrary.save(image) { success in
@@ -218,5 +325,58 @@ struct HistoryDetailView: View {
             .foregroundStyle(Theme.Palette.textSecondary)
             .textCase(.uppercase)
             .tracking(0.6)
+    }
+}
+
+
+/// 包一层让 `printPDF` 能直接当 `.sheet(item:)` 用（Data 本身不满足 Identifiable）。
+private struct PrintPayload: Identifiable {
+    let data: Data
+    var id: Int { data.hashValue }
+}
+
+/// `UIPrintInteractionController` 的 SwiftUI 包装。AirPrint 面板是 UIKit 控制器，
+/// 用 `.sheet` 承载比自己拼 UI 稳妥，也保留了系统提供的全部打印选项。
+private struct AirPrintView: UIViewControllerRepresentable {
+    let data: Data
+    let onFinish: () -> Void
+
+    func makeUIViewController(context: Context) -> UIPrintInteractionControllerHost {
+        UIPrintInteractionControllerHost(data: data, onFinish: onFinish)
+    }
+
+    func updateUIViewController(_ controller: UIPrintInteractionControllerHost, context: Context) {}
+}
+
+final class UIPrintInteractionControllerHost: UIViewController {
+    private let data: Data
+    private let onFinish: () -> Void
+    private var didPresent = false
+
+    init(data: Data, onFinish: @escaping () -> Void) {
+        self.data = data
+        self.onFinish = onFinish
+        super.init(nibName: nil, bundle: nil)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        guard !didPresent else { return }
+        didPresent = true
+
+        let info = UIPrintInfo.printInfo()
+        info.outputType = .grayscale
+        info.jobName = "Leitor QR"
+
+        let controller = UIPrintInteractionController.shared
+        controller.printInfo = info
+        controller.printingItem = data
+        controller.present(animated: true) { [weak self] _, _, _ in
+            self?.onFinish()
+            self?.dismiss(animated: true)
+        }
     }
 }

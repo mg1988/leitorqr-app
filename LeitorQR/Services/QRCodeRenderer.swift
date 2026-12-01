@@ -73,6 +73,11 @@ enum QRCodeRenderer {
 
     // MARK: - 模块矩阵
 
+    /// 供矢量导出复用：与屏幕渲染完全同一份模块矩阵。
+    static func exportModules(for value: String) throws -> [[Bool]] {
+        try modules(for: value)
+    }
+
     /// 从 Core Image 的输出里把点阵读出来。
     ///
     /// 不直接用 `render(_:toBitmap:)`：它的行序是 CIImage 坐标系（原点在左下），
