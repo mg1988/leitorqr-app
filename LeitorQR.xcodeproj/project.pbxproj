@@ -159,7 +159,7 @@
 		4CF84545620CBD5C2C6F1893 /* LegalDocumentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LegalDocumentView.swift; sourceTree = "<group>"; };
 		4E28DE144FE8605C72E3159A /* WiFiConnectorService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WiFiConnectorService.swift; sourceTree = "<group>"; };
 		4FDF07EF17F68919068A1D7B /* ScannerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScannerView.swift; sourceTree = "<group>"; };
-		54A2E54903A9961DDCCBFBF7 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		54A2E54903A9961DDCCBFBF7 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		54C91902F185CF1863BED9B4 /* ThreatFeedStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ThreatFeedStore.swift; sourceTree = "<group>"; };
 		5577B92ECD8C75ACE00DADEF /* ScanSource.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScanSource.swift; sourceTree = "<group>"; };
 		5AC31B4021D5AC51A6AC30F2 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
@@ -183,7 +183,7 @@
 		90E9D32B4CE8E9B0765D66FA /* DesignSystem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesignSystem.swift; sourceTree = "<group>"; };
 		936B99C5D37878D2FBE1699A /* SubscriptionCenterView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SubscriptionCenterView.swift; sourceTree = "<group>"; };
 		9810BBF5EC36539C20CF51D7 /* ProPortal.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProPortal.swift; sourceTree = "<group>"; };
-		98AA2DC861D2DFDD71D802D7 /* LeitorQR.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = LeitorQR.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		98AA2DC861D2DFDD71D802D7 /* LeitorQR.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = LeitorQR.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		9906441AE34B2E4F4CCDF2BA /* SharedCodeStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SharedCodeStore.swift; sourceTree = "<group>"; };
 		9BC27BF1C07A9795D1C34E03 /* GlassStyle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GlassStyle.swift; sourceTree = "<group>"; };
 		A03AD9F9D0C036D7575E864E /* HistoryDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistoryDetailView.swift; sourceTree = "<group>"; };
@@ -548,10 +548,6 @@
 				BuildIndependentTargetsInParallel = YES;
 				LastUpgradeCheck = 1430;
 				TargetAttributes = {
-					B68B126B087E4142FAACE0B9 = {
-						DevelopmentTeam = "";
-						ProvisioningStyle = Automatic;
-					};
 					C8E521DF87FD0AFE6D4F864A = {
 						DevelopmentTeam = "";
 						ProvisioningStyle = Automatic;
@@ -750,8 +746,9 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = "Support/LeitorQR-Hotspot.entitlements";
-				CODE_SIGN_IDENTITY = "iPhone Developer";
-				"DEVELOPMENT_TEAM[sdk=iphoneos*]" = U4AF57UZM2;
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = U4AF57UZM2;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Support/Info.plist;
@@ -761,6 +758,7 @@
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.mg.localicard;
 				PRODUCT_NAME = LeitorQR;
+				PROVISIONING_PROFILE_SPECIFIER = "";
 				SDKROOT = iphoneos;
 				SUPPORTS_MACCATALYST = NO;
 				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
@@ -814,8 +812,9 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = "Support/LeitorQR-Hotspot.entitlements";
-				CODE_SIGN_IDENTITY = "iPhone Developer";
-				"DEVELOPMENT_TEAM[sdk=iphoneos*]" = U4AF57UZM2;
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = U4AF57UZM2;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Support/Info.plist;
@@ -825,6 +824,7 @@
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.mg.localicard;
 				PRODUCT_NAME = LeitorQR;
+				PROVISIONING_PROFILE_SPECIFIER = "";
 				SDKROOT = iphoneos;
 				SUPPORTS_MACCATALYST = NO;
 				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;

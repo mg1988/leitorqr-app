@@ -27,8 +27,12 @@ enum SharedCodeStore {
         let value: String
         /// 渲染好的码图（PNG）。小组件里不再跑 Core Image，读出来直接用。
         let imageData: Data
+        /// 码的类型（url / wifi / contact…）。组件要用它显示「Wi-Fi · 点击查看」。
+        let kind: String
         /// Wi-Fi 码在小组件里默认隐藏内容——锁屏上不该显示密码。
         let isSensitive: Bool
+        /// 置顶顺序，小组件按这个排布；轮换时也用它做稳定排序。
+        let order: Int
     }
 
     // MARK: - 位置
@@ -66,22 +70,20 @@ enum SharedCodeStore {
             .sorted { $0.pinOrder < $1.pinOrder }
             .prefix(maxCount)
 
-        let snapshots: [(UUID, String, String, Data, Bool)] = picked.compactMap { record in
+        let entries: [Entry] = picked.enumerated().compactMap { index, record in
             guard let image = record.regeneratedImage ?? fallbackImage(for: record) else { return nil }
-            // 小组件里 160pt 够用，压小一点免得共享文件变成几百 KB。
-            let scaled = image.scaledDown(to: 320)
+            // 桌面大组件一屏放 4 张，每张约 120pt；480px 足够任何 @3x 屏。
+            let scaled = image.scaledDown(to: 480)
             guard let data = scaled.pngData() else { return nil }
-            return (
-                record.id,
-                record.trimmedNote ?? record.displayTitle,
-                record.rawValue,
-                data,
-                record.contentType == .wifi
+            return Entry(
+                id: record.id,
+                title: record.trimmedNote ?? record.displayTitle,
+                value: record.rawValue,
+                imageData: data,
+                kind: record.contentType.rawValue,
+                isSensitive: record.contentType == .wifi,
+                order: index
             )
-        }
-
-        let entries = snapshots.map {
-            Entry(id: $0.0, title: $0.1, value: $0.2, imageData: $0.3, isSensitive: $0.4)
         }
 
         do {

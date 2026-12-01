@@ -13,7 +13,21 @@ struct SharedCodeEntry: Codable, Identifiable {
     let title: String
     let value: String
     let imageData: Data
+    let kind: String
     let isSensitive: Bool
+    let order: Int
+
+    /// 组件上显示的类型名。这里不做完整本地化，只区分几类最常见的，
+    /// 其余统一显示成「代码」——组件空间小，多语言表留在 App 里。
+    var kindLabel: LocalizedStringKey {
+        switch kind {
+        case "wifi": return "widget.kind.wifi"
+        case "url": return "widget.kind.url"
+        case "contact": return "widget.kind.contact"
+        case "text": return "widget.kind.text"
+        default: return "widget.kind.code"
+        }
+    }
 }
 
 enum SharedCodes {
@@ -26,13 +40,13 @@ enum SharedCodes {
         ) else { return [] }
         let url = container.appendingPathComponent("shared_codes.json")
         guard let data = try? Data(contentsOf: url) else { return [] }
-        return (try? JSONDecoder().decode([SharedCodeEntry].self, from: data)) ?? []
+        let entries = (try? JSONDecoder().decode([SharedCodeEntry].self, from: data)) ?? []
+        return entries.sorted { $0.order < $1.order }
     }
 }
 
 // MARK: - 打开扫码页
 
-/// 控制中心按钮与锁屏组件的共同动作：打开 App 的扫码页。
 struct OpenScannerIntent: AppIntent {
 
     static let title: LocalizedStringResource = "intent.openScanner.title"
@@ -69,8 +83,180 @@ struct ScannerControl: ControlWidget {
     }
 }
 
-// MARK: - 扫码入口组件（锁屏）
+// MARK: - 锁屏组件
 
+/// 锁屏组件：显示一张置顶码的名称与类型，点进去看详情。
+///
+/// 刻意不画二维码本身：锁屏槽位（圆形 1 个、矩形 1 行）都太小，扫不出来；
+/// 而且把 Wi-Fi 密码画在锁屏上等于对任何拿到手机的人公开。
+struct LockScreenCodeWidget: Widget {
+
+    private let kind = "com.mg.localicard.widget.lockscreen"
+
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: kind, provider: LockScreenCodeTimeline()) { entry in
+            LockScreenCodeView(entry: entry)
+                .containerBackground(.fill.tertiary, for: .widget)
+        }
+        .configurationDisplayName("widget.lock.displayName")
+        .description("widget.lock.description")
+        .supportedFamilies([.accessoryCircular, .accessoryRectangular, .accessoryInline])
+    }
+}
+
+struct LockScreenCodeEntry: TimelineEntry {
+    let date: Date
+    /// 当前这一轮展示的码；没有置顶码时为 nil。
+    let code: SharedCodeEntry?
+    let total: Int
+}
+
+/// 多个置顶码时按时间轮换。
+///
+/// 用户选了「循环轮换」：每小时换一张，这样一整天下来常用的几张都会轮到，
+/// 而不是永远只看到第一张。排序用 `SharedCodes.load()` 的稳定顺序 + 时间取模，
+/// 保证同一小时内多次刷新看到的是同一张，不会闪。
+struct LockScreenCodeTimeline: TimelineProvider {
+
+    func placeholder(in context: Context) -> LockScreenCodeEntry {
+        LockScreenCodeEntry(date: Date(), code: nil, total: 0)
+    }
+
+    func getSnapshot(in context: Context, completion: @escaping (LockScreenCodeEntry) -> Void) {
+        let codes = SharedCodes.load()
+        completion(LockScreenCodeEntry(date: Date(), code: codes.first, total: codes.count))
+    }
+
+    func getTimeline(in context: Context, completion: @escaping (Timeline<LockScreenCodeEntry>) -> Void) {
+        let codes = SharedCodes.load()
+        guard !codes.isEmpty else {
+            // 没有置顶码：一小时后再看，那时用户可能已经置顶了。
+            let entry = LockScreenCodeEntry(date: Date(), code: nil, total: 0)
+            completion(Timeline(entries: [entry], policy: .after(Date().addingTimeInterval(3600))))
+            return
+        }
+
+        // 排接下来 6 个小时的班，每个整点换一张。
+        let calendar = Calendar.current
+        var entries: [LockScreenCodeEntry] = []
+        let baseHour = calendar.component(.hour, from: Date())
+        for offset in 0..<6 {
+            let slot = (baseHour + offset) % codes.count
+            let date = calendar.date(byAdding: .hour, value: offset, to: Date()) ?? Date()
+            entries.append(LockScreenCodeEntry(date: date, code: codes[slot], total: codes.count))
+        }
+        completion(Timeline(entries: entries, policy: .after(entries.last?.date ?? Date())))
+    }
+}
+
+struct LockScreenCodeView: View {
+
+    let entry: LockScreenCodeEntry
+
+    @Environment(\.widgetFamily) private var family
+
+    var body: some View {
+        switch family {
+        case .accessoryCircular:
+            circular
+        case .accessoryInline:
+            inline
+        default:
+            rectangular
+        }
+    }
+
+    // MARK: 圆形
+
+    /// 圆形槽位放不下文字，用图标表达类型，加一圈进度表示「还有更多」。
+    private var circular: some View {
+        ZStack {
+            AccessoryWidgetBackground()
+            VStack(spacing: 0) {
+                Image(systemName: symbol)
+                    .font(.system(size: 18, weight: .medium))
+                if entry.total > 1 {
+                    Text("\(entry.total)")
+                        .font(.system(size: 9, weight: .semibold))
+                        .opacity(0.7)
+                }
+            }
+        }
+        .widgetURL(URL(string: "leitorqr://history"))
+    }
+
+    // MARK: 内联
+
+    private var inline: some View {
+        Label {
+            Text(entry.code?.title ?? String(localized: "widget.lock.empty.inline"))
+        } icon: {
+            Image(systemName: symbol)
+        }
+        .widgetURL(URL(string: "leitorqr://history"))
+    }
+
+    // MARK: 矩形
+
+    private var rectangular: some View {
+        HStack(spacing: 8) {
+            if let code = entry.code {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(code.title)
+                        .font(.system(size: 14, weight: .semibold))
+                        .lineLimit(1)
+
+                    HStack(spacing: 4) {
+                        Image(systemName: symbol)
+                            .font(.system(size: 9, weight: .medium))
+                        Text(code.kindLabel)
+                            .font(.system(size: 11))
+                    }
+                    .opacity(0.75)
+                }
+            } else {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("widget.lock.empty.title")
+                        .font(.system(size: 13, weight: .semibold))
+                    Text("widget.lock.empty.body")
+                        .font(.system(size: 11))
+                        .opacity(0.75)
+                }
+            }
+
+            Spacer(minLength: 0)
+
+            // 多个置顶码时右侧给一个页码，让轮换这件事看得见。
+            if entry.total > 1, let code = entry.code {
+                Text("\((codesIndex(of: code) ?? 0) + 1)/\(entry.total)")
+                    .font(.system(size: 10, weight: .medium))
+                    .monospacedDigit()
+                    .opacity(0.6)
+            }
+        }
+        .widgetURL(URL(string: "leitorqr://history"))
+    }
+
+    /// 页码：按加载顺序找当前这张的位置，让「轮换」对用户是可理解的。
+    private func codesIndex(of code: SharedCodeEntry) -> Int? {
+        SharedCodes.load().firstIndex { $0.id == code.id }
+    }
+
+    private var symbol: String {
+        guard let code = entry.code else { return "pin" }
+        if code.isSensitive { return "wifi" }
+        switch code.kind {
+        case "url": return "link"
+        case "contact": return "person.crop.rectangle"
+        case "text": return "text.alignleft"
+        default: return "qrcode"
+        }
+    }
+}
+
+// MARK: - 扫码入口组件（锁屏快捷）
+
+/// 独立的扫码入口组件：适合把「一键扫码」钉在锁屏上。
 struct ScannerWidget: Widget {
 
     private let kind = "com.mg.localicard.widget.scan"
@@ -82,11 +268,7 @@ struct ScannerWidget: Widget {
         }
         .configurationDisplayName("widget.scan.displayName")
         .description("widget.scan.description")
-        .supportedFamilies([
-            .accessoryCircular,
-            .accessoryRectangular,
-            .accessoryInline
-        ])
+        .supportedFamilies([.accessoryCircular, .accessoryRectangular])
     }
 }
 
@@ -94,7 +276,6 @@ struct ScannerTimelineEntry: TimelineEntry {
     let date: Date
 }
 
-/// 内容恒定，不需要刷新；给一个很长的重载策略即可。
 struct ScannerTimeline: TimelineProvider {
 
     func placeholder(in context: Context) -> ScannerTimelineEntry {
@@ -117,29 +298,25 @@ struct ScannerWidgetView: View {
     @Environment(\.widgetFamily) private var family
 
     var body: some View {
-        switch family {
-        case .accessoryCircular:
-            // 锁屏圆形槽位空间小，只放图标。
+        if family == .accessoryCircular {
             ZStack {
                 AccessoryWidgetBackground()
                 Image(systemName: "qrcode.viewfinder")
-                    .font(.system(size: 20, weight: .medium))
+                    .font(.system(size: 22, weight: .medium))
             }
             .widgetURL(URL(string: "leitorqr://scan"))
-        case .accessoryInline:
-            Label("widget.scan.inline", systemImage: "qrcode.viewfinder")
-                .widgetURL(URL(string: "leitorqr://scan"))
-        default:
+        } else {
             HStack(spacing: 8) {
                 Image(systemName: "qrcode.viewfinder")
-                    .font(.system(size: 18, weight: .semibold))
+                    .font(.system(size: 20, weight: .semibold))
                 VStack(alignment: .leading, spacing: 1) {
                     Text("widget.scan.title")
                         .font(.system(size: 13, weight: .semibold))
                     Text("widget.scan.subtitle")
                         .font(.system(size: 11))
-                        .foregroundStyle(.secondary)
+                        .opacity(0.75)
                 }
+                Spacer(minLength: 0)
             }
             .widgetURL(URL(string: "leitorqr://scan"))
         }
@@ -150,8 +327,8 @@ struct ScannerWidgetView: View {
 
 /// 桌面组件：直接展示置顶的码，不用打开 App。
 ///
-/// 只读 `SharedCodes.load()` 的结果——App Group 没配置时列表为空，
-/// 组件退化成「去置顶一个码」的引导，不会报错。
+/// 尺寸对应：小 = 1 张，中 = 3 张横排，大 = 4 张 2×2。
+/// 大尺寸每张约 120pt，20cm 内能扫出来，适合贴在收银台或货架旁。
 struct QuickCodeWidget: Widget {
 
     private let kind = "com.mg.localicard.widget.quickcode"
@@ -163,7 +340,7 @@ struct QuickCodeWidget: Widget {
         }
         .configurationDisplayName("widget.quickcode.displayName")
         .description("widget.quickcode.description")
-        .supportedFamilies([.systemSmall, .systemMedium])
+        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
     }
 }
 
@@ -195,17 +372,37 @@ struct QuickCodeWidgetView: View {
 
     @Environment(\.widgetFamily) private var family
 
+    /// 每种尺寸放几张。
+    private var capacity: Int {
+        switch family {
+        case .systemLarge: return 4
+        case .systemMedium: return 3
+        default: return 1
+        }
+    }
+
     var body: some View {
         if entry.codes.isEmpty {
             emptyState
-        } else if family == .systemMedium {
-            HStack(spacing: 10) {
-                ForEach(entry.codes.prefix(3)) { code in
-                    codeCell(code)
+        } else {
+            switch family {
+            case .systemLarge:
+                // 2×2：四宫格，每张码尽量大。
+                LazyVGrid(
+                    columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)],
+                    spacing: 8
+                ) {
+                    ForEach(entry.codes.prefix(capacity)) { code in
+                        codeCell(code, showsTitle: true)
+                    }
+                }
+            default:
+                HStack(spacing: 8) {
+                    ForEach(entry.codes.prefix(capacity)) { code in
+                        codeCell(code, showsTitle: capacity == 1)
+                    }
                 }
             }
-        } else {
-            codeCell(entry.codes[0])
         }
     }
 
@@ -213,34 +410,36 @@ struct QuickCodeWidgetView: View {
         VStack(spacing: 6) {
             Image(systemName: "pin")
                 .font(.system(size: 20, weight: .medium))
-                .foregroundStyle(.secondary)
+                .opacity(0.6)
             Text("widget.quickcode.empty.title")
                 .font(.system(size: 12, weight: .semibold))
+                .multilineTextAlignment(.center)
             Text("widget.quickcode.empty.body")
                 .font(.system(size: 11))
-                .foregroundStyle(.secondary)
+                .opacity(0.7)
                 .multilineTextAlignment(.center)
         }
         .padding(4)
         .widgetURL(URL(string: "leitorqr://history"))
     }
 
-    private func codeCell(_ code: SharedCodeEntry) -> some View {
-        VStack(spacing: 3) {
+    private func codeCell(_ code: SharedCodeEntry, showsTitle: Bool) -> some View {
+        VStack(spacing: 2) {
             if let image = UIImage(data: code.imageData) {
                 Image(uiImage: image)
                     .interpolation(.none)
                     .resizable()
                     .scaledToFit()
-                    .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                    .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
             }
-            // Wi-Fi 密码之类的内容不直接印在桌面上，只给名字。
+            // Wi-Fi 这类敏感码只显示名字，内容留在 App 里。
             Text(code.title)
                 .font(.system(size: 10, weight: .medium))
                 .lineLimit(1)
-                .foregroundStyle(.secondary)
+                .opacity(0.75)
+                .opacity(showsTitle ? 1 : 0)
         }
-        // 点击进详情：Wi-Fi 这类敏感码在这里看内容，而不是靠 HTTP 式的猜。
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .widgetURL(URL(string: "leitorqr://history"))
     }
 }
@@ -252,10 +451,56 @@ struct LeitorQRWidgets: WidgetBundle {
 
     @WidgetBundleBuilder
     var body: some Widget {
+        // 锁屏：置顶码信息（轮换）
+        LockScreenCodeWidget()
+        // 锁屏：一键扫码
         ScannerWidget()
+        // 桌面：置顶码
         QuickCodeWidget()
         if #available(iOS 18.0, *) {
             ScannerControl()
         }
     }
 }
+
+// MARK: - 预览
+
+#if DEBUG
+/// 仅供预览与截图：用假数据渲染各尺寸组件，不依赖 App Group。
+struct QuickCodeWidget_Previews: PreviewProvider {
+    static var previews: some View {
+        Group {
+            LockScreenCodeView(entry: .preview)
+                .previewContext(WidgetPreviewContext(family: .accessoryRectangular))
+            LockScreenCodeView(entry: .preview)
+                .previewContext(WidgetPreviewContext(family: .accessoryCircular))
+            QuickCodeWidgetView(entry: .previewCodes)
+                .previewContext(WidgetPreviewContext(family: .systemLarge))
+        }
+    }
+}
+
+extension LockScreenCodeEntry {
+    static var preview: LockScreenCodeEntry {
+        LockScreenCodeEntry(
+            date: Date(),
+            code: SharedCodeEntry(
+                id: UUID(),
+                title: "Cafe Central",
+                value: "WIFI:T:WPA;S:Cafe Central;P:1234;;",
+                imageData: Data(),
+                kind: "wifi",
+                isSensitive: true,
+                order: 0
+            ),
+            total: 3
+        )
+    }
+}
+
+extension QuickCodeEntry {
+    static var previewCodes: QuickCodeEntry {
+        QuickCodeEntry(date: Date(), codes: [])
+    }
+}
+#endif
