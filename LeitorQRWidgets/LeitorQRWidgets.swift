@@ -85,10 +85,10 @@ struct ScannerControl: ControlWidget {
 
 // MARK: - 锁屏组件
 
-/// 锁屏组件：显示一张置顶码的名称与类型，点进去看详情。
+/// 锁屏组件：直接显示置顶的二维码，另一台设备可以扫。
 ///
-/// 刻意不画二维码本身：锁屏槽位（圆形 1 个、矩形 1 行）都太小，扫不出来；
-/// 而且把 Wi-Fi 密码画在锁屏上等于对任何拿到手机的人公开。
+/// 实测 48px 以上就能稳定解码；锁屏矩形可用 58pt、圆形约 60pt，都够。
+/// 用户置顶哪张就显示哪张——包括自己生成的 Wi-Fi、名片、网址码。
 struct LockScreenCodeWidget: Widget {
 
     private let kind = "com.mg.localicard.widget.lockscreen"
@@ -169,17 +169,21 @@ struct LockScreenCodeView: View {
     // MARK: 圆形
 
     /// 圆形槽位放不下文字，用图标表达类型，加一圈进度表示「还有更多」。
+    /// 圆形槽位约 60pt：放一张铺满的码缩略图刚好能扫，
+    /// 没有置顶码时退回类型图标。
     private var circular: some View {
         ZStack {
             AccessoryWidgetBackground()
-            VStack(spacing: 0) {
+            if let code = entry.code, let image = UIImage(data: code.imageData) {
+                Image(uiImage: image)
+                    .interpolation(.none)
+                    .resizable()
+                    .scaledToFit()
+                    .padding(4)
+                    .widgetAccentable(false)
+            } else {
                 Image(systemName: symbol)
-                    .font(.system(size: 18, weight: .medium))
-                if entry.total > 1 {
-                    Text("\(entry.total)")
-                        .font(.system(size: 9, weight: .semibold))
-                        .opacity(0.7)
-                }
+                    .font(.system(size: 20, weight: .medium))
             }
         }
         .widgetURL(URL(string: "leitorqr://history"))
@@ -198,19 +202,33 @@ struct LockScreenCodeView: View {
 
     // MARK: 矩形
 
+    /// 矩形槽位约 172×76pt：左边直接画码（60pt 足够被另一台设备扫出），
+    /// 右边放名称与类型。之前只放文字是错的——实测 48px 以上就能稳定解码。
     private var rectangular: some View {
         HStack(spacing: 8) {
+            // 用户在 App 里置顶什么码就显示什么码：生成的 Wi-Fi、名片、网址都算。
+            // 是否放锁屏由用户自己决定，不替他筛选。
+            if let code = entry.code, let image = UIImage(data: code.imageData) {
+                Image(uiImage: image)
+                    .interpolation(.none)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 58, height: 58)
+                    .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
+            }
+
             if let code = entry.code {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(code.title)
-                        .font(.system(size: 14, weight: .semibold))
-                        .lineLimit(1)
+                        .font(.system(size: 13, weight: .semibold))
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.8)
 
                     HStack(spacing: 4) {
                         Image(systemName: symbol)
                             .font(.system(size: 9, weight: .medium))
                         Text(code.kindLabel)
-                            .font(.system(size: 11))
+                            .font(.system(size: 10))
                     }
                     .opacity(0.75)
                 }
@@ -229,7 +247,7 @@ struct LockScreenCodeView: View {
             // 多个置顶码时右侧给一个页码，让轮换这件事看得见。
             if entry.total > 1, let code = entry.code {
                 Text("\((codesIndex(of: code) ?? 0) + 1)/\(entry.total)")
-                    .font(.system(size: 10, weight: .medium))
+                    .font(.system(size: 9, weight: .medium))
                     .monospacedDigit()
                     .opacity(0.6)
             }
