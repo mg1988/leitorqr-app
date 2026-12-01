@@ -122,8 +122,13 @@ struct RootTabView: View {
         // 小组件 / 控制中心通过 `leitorqr://scan` 回到扫码页。
         .onOpenURL { url in
             guard url.scheme?.lowercased() == "leitorqr" else { return }
-            if url.host == "scan" || url.path == "/scan" {
+            switch url.host {
+            case "scan":
                 selectedTab = .scan
+            case "history":
+                selectedTab = .history
+            default:
+                break
             }
         }
         .fullScreenCover(isPresented: $paywallTrigger.isPaywallPresented) {

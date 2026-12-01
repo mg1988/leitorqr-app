@@ -84,6 +84,7 @@
 		BDEF02C5135B1774CE8CC62B /* TransferDebugCheck.swift in Sources */ = {isa = PBXBuildFile; fileRef = 82D6AC4E95C2E2BFE2A3061E /* TransferDebugCheck.swift */; };
 		BFE70D5AA0432912F60A4B57 /* TemplateRenderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 001395F7E300A8EA23D924ED /* TemplateRenderer.swift */; };
 		C4F4DFA0992E54F98D86E553 /* ImageScannerService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2BC6D2AA34EBE441692F1561 /* ImageScannerService.swift */; };
+		C5EE300B365A9DFB3C3ED4DD /* SharedCodeStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9906441AE34B2E4F4CCDF2BA /* SharedCodeStore.swift */; };
 		D2BB16DA00F9600DD42899E4 /* LiquidLens.metal in Sources */ = {isa = PBXBuildFile; fileRef = 5FE36704E048E1DB6BD9D674 /* LiquidLens.metal */; };
 		D41545B4C4110842DDDBD1A1 /* HistoryCardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6B7134B44F60E0A25495191F /* HistoryCardView.swift */; };
 		D4420067CAC4FD795DB0669D /* BrandMark.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78843C0804224771B1A541B3 /* BrandMark.swift */; };
@@ -183,6 +184,7 @@
 		936B99C5D37878D2FBE1699A /* SubscriptionCenterView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SubscriptionCenterView.swift; sourceTree = "<group>"; };
 		9810BBF5EC36539C20CF51D7 /* ProPortal.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProPortal.swift; sourceTree = "<group>"; };
 		98AA2DC861D2DFDD71D802D7 /* LeitorQR.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = LeitorQR.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		9906441AE34B2E4F4CCDF2BA /* SharedCodeStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SharedCodeStore.swift; sourceTree = "<group>"; };
 		9BC27BF1C07A9795D1C34E03 /* GlassStyle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GlassStyle.swift; sourceTree = "<group>"; };
 		A03AD9F9D0C036D7575E864E /* HistoryDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistoryDetailView.swift; sourceTree = "<group>"; };
 		A7D1794BCDFA2F4CA32E1F20 /* ScanContentType.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScanContentType.swift; sourceTree = "<group>"; };
@@ -468,6 +470,7 @@
 				74F1A6CCA62DCE0EE19798EF /* QRRiskAnalyzer.swift */,
 				311CCA9001E729D469890A06 /* RiskStore.swift */,
 				848027B153D442280419672C /* ScanAutoAction.swift */,
+				9906441AE34B2E4F4CCDF2BA /* SharedCodeStore.swift */,
 				F0314D6042458643F8A17A2F /* SubscriptionManager.swift */,
 				001395F7E300A8EA23D924ED /* TemplateRenderer.swift */,
 				D7F117E61CDE0F517FE147B5 /* ThreatFeed.swift */,
@@ -715,6 +718,7 @@
 				A6D63EB718526854E35ABD0A /* SecurityCenterView.swift in Sources */,
 				5166B87F6FFF5F157FB24C81 /* SensitivePasteboard.swift in Sources */,
 				A1669C59E74868D088307DF0 /* SettingsView.swift in Sources */,
+				C5EE300B365A9DFB3C3ED4DD /* SharedCodeStore.swift in Sources */,
 				19C8F1470B5FF70DE4CAFF37 /* SubscriptionCenterView.swift in Sources */,
 				AE7E681C0980BA6B81D84FE5 /* SubscriptionManager.swift in Sources */,
 				BFE70D5AA0432912F60A4B57 /* TemplateRenderer.swift in Sources */,

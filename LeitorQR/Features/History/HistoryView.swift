@@ -608,6 +608,7 @@ struct HistoryView: View {
         let ids = pendingDeletion
         HistoryStore.delete(ids: ids, in: modelContext)
         pendingDeletion.removeAll()
+        refreshSharedCodes()
         if case .deleted = toast { hideToast() }
     }
 
@@ -620,6 +621,7 @@ struct HistoryView: View {
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
         withAnimation(motion(Theme.Motion.smooth)) { _ = record.isPinned }
         showToast(.message(record.isPinned ? L10n.History.pin : L10n.History.unpin), duration: 1.4)
+        refreshSharedCodes()
     }
 
     private func toggleFavorite(_ record: ScanRecord) {
@@ -629,6 +631,15 @@ struct HistoryView: View {
         }
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
         showToast(.message(record.isFavorite ? L10n.History.favorite : L10n.History.unfavorite), duration: 1.4)
+        refreshSharedCodes()
+    }
+
+    /// 重建小组件读取的快照。渲染有一定开销，放后台做，不挡当前交互。
+    private func refreshSharedCodes() {
+        let all = liveRecords
+        Task.detached(priority: .utility) {
+            SharedCodeStore.refresh(from: all)
+        }
     }
 
     private func copyRecord(_ record: ScanRecord) {

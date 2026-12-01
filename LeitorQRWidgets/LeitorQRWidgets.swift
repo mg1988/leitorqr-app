@@ -2,13 +2,37 @@ import AppIntents
 import SwiftUI
 import WidgetKit
 
+// MARK: - 共享快照读取
+
+/// 与主 App 的 `SharedCodeStore` 对应的只读结构。
+///
+/// Extension 是独立模块，不编译主 App 的源码，所以这里重复声明一份解析结构。
+/// 两边字段必须保持一致——这也是把 `appGroupID` 写成常量的原因。
+struct SharedCodeEntry: Codable, Identifiable {
+    let id: UUID
+    let title: String
+    let value: String
+    let imageData: Data
+    let isSensitive: Bool
+}
+
+enum SharedCodes {
+    /// 必须与主 App 及两个 entitlements 文件里的 group 一致。
+    static let appGroupID = "group.com.mg.localicard"
+
+    static func load() -> [SharedCodeEntry] {
+        guard let container = FileManager.default.containerURL(
+            forSecurityApplicationGroupIdentifier: appGroupID
+        ) else { return [] }
+        let url = container.appendingPathComponent("shared_codes.json")
+        guard let data = try? Data(contentsOf: url) else { return [] }
+        return (try? JSONDecoder().decode([SharedCodeEntry].self, from: data)) ?? []
+    }
+}
+
 // MARK: - 打开扫码页
 
 /// 控制中心按钮与锁屏组件的共同动作：打开 App 的扫码页。
-///
-/// 刻意不放在 Widget 里做「扫描」：相机只能在主 App 前台运行，
-/// 小组件点一下能做的仅仅是**把用户送到扫码页**。这个 intent 只是给
-/// `OpenIntent` / `ControlConfigurationIntent` 一个明确的落点。
 struct OpenScannerIntent: AppIntent {
 
     static let title: LocalizedStringResource = "intent.openScanner.title"
@@ -45,12 +69,8 @@ struct ScannerControl: ControlWidget {
     }
 }
 
-// MARK: - 锁屏组件
+// MARK: - 扫码入口组件（锁屏）
 
-/// 锁屏 / 桌面小组件：一个能按的扫码入口。
-///
-/// 不在这里显示名片码或 Wi-Fi 码——那需要 App Group 共享历史数据，
-/// 而且把 Wi-Fi 密码画在锁屏上本身就是安全问题。
 struct ScannerWidget: Widget {
 
     private let kind = "com.mg.localicard.widget.scan"
@@ -99,7 +119,7 @@ struct ScannerWidgetView: View {
     var body: some View {
         switch family {
         case .accessoryCircular:
-            // 锁屏圆形槽位空间小，只放图标 + 极短标签。
+            // 锁屏圆形槽位空间小，只放图标。
             ZStack {
                 AccessoryWidgetBackground()
                 Image(systemName: "qrcode.viewfinder")
@@ -126,6 +146,105 @@ struct ScannerWidgetView: View {
     }
 }
 
+// MARK: - 快捷码组件（桌面）
+
+/// 桌面组件：直接展示置顶的码，不用打开 App。
+///
+/// 只读 `SharedCodes.load()` 的结果——App Group 没配置时列表为空，
+/// 组件退化成「去置顶一个码」的引导，不会报错。
+struct QuickCodeWidget: Widget {
+
+    private let kind = "com.mg.localicard.widget.quickcode"
+
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: kind, provider: QuickCodeTimeline()) { entry in
+            QuickCodeWidgetView(entry: entry)
+                .containerBackground(.fill.tertiary, for: .widget)
+        }
+        .configurationDisplayName("widget.quickcode.displayName")
+        .description("widget.quickcode.description")
+        .supportedFamilies([.systemSmall, .systemMedium])
+    }
+}
+
+struct QuickCodeEntry: TimelineEntry {
+    let date: Date
+    let codes: [SharedCodeEntry]
+}
+
+struct QuickCodeTimeline: TimelineProvider {
+
+    func placeholder(in context: Context) -> QuickCodeEntry {
+        QuickCodeEntry(date: Date(), codes: [])
+    }
+
+    func getSnapshot(in context: Context, completion: @escaping (QuickCodeEntry) -> Void) {
+        completion(QuickCodeEntry(date: Date(), codes: SharedCodes.load()))
+    }
+
+    func getTimeline(in context: Context, completion: @escaping (Timeline<QuickCodeEntry>) -> Void) {
+        // 数据变了由主 App 触发重载；这里半小时兜底刷一次即可。
+        let entry = QuickCodeEntry(date: Date(), codes: SharedCodes.load())
+        completion(Timeline(entries: [entry], policy: .after(Date().addingTimeInterval(1800))))
+    }
+}
+
+struct QuickCodeWidgetView: View {
+
+    let entry: QuickCodeEntry
+
+    @Environment(\.widgetFamily) private var family
+
+    var body: some View {
+        if entry.codes.isEmpty {
+            emptyState
+        } else if family == .systemMedium {
+            HStack(spacing: 10) {
+                ForEach(entry.codes.prefix(3)) { code in
+                    codeCell(code)
+                }
+            }
+        } else {
+            codeCell(entry.codes[0])
+        }
+    }
+
+    private var emptyState: some View {
+        VStack(spacing: 6) {
+            Image(systemName: "pin")
+                .font(.system(size: 20, weight: .medium))
+                .foregroundStyle(.secondary)
+            Text("widget.quickcode.empty.title")
+                .font(.system(size: 12, weight: .semibold))
+            Text("widget.quickcode.empty.body")
+                .font(.system(size: 11))
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+        }
+        .padding(4)
+        .widgetURL(URL(string: "leitorqr://history"))
+    }
+
+    private func codeCell(_ code: SharedCodeEntry) -> some View {
+        VStack(spacing: 3) {
+            if let image = UIImage(data: code.imageData) {
+                Image(uiImage: image)
+                    .interpolation(.none)
+                    .resizable()
+                    .scaledToFit()
+                    .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+            }
+            // Wi-Fi 密码之类的内容不直接印在桌面上，只给名字。
+            Text(code.title)
+                .font(.system(size: 10, weight: .medium))
+                .lineLimit(1)
+                .foregroundStyle(.secondary)
+        }
+        // 点击进详情：Wi-Fi 这类敏感码在这里看内容，而不是靠 HTTP 式的猜。
+        .widgetURL(URL(string: "leitorqr://history"))
+    }
+}
+
 // MARK: - 小组件注册
 
 @main
@@ -134,6 +253,7 @@ struct LeitorQRWidgets: WidgetBundle {
     @WidgetBundleBuilder
     var body: some Widget {
         ScannerWidget()
+        QuickCodeWidget()
         if #available(iOS 18.0, *) {
             ScannerControl()
         }
