@@ -46,8 +46,22 @@ final class CameraScannerService: NSObject, ObservableObject {
     private var isConfigured = false
     private var isActive = false
     private var isPaused = false
+    private var isContinuousMode = false
     private var lastPayload: String?
     private var lastPayloadDate = Date.distantPast
+
+    /// 设置是否启用连续扫描模式。切回单次模式时要解除暂停态，
+    /// 否则上一次单次扫描留下的 `isPaused` 会让连续模式扫不动。
+    func setContinuousMode(_ continuous: Bool) {
+        metadataQueue.async { [weak self] in
+            guard let self else { return }
+            self.isContinuousMode = continuous
+            if !continuous {
+                self.isPaused = false
+                self.lastPayloadDate = Date.distantPast
+            }
+        }
+    }
     private let dedupInterval: TimeInterval = 2.0
     private var observers: [NSObjectProtocol] = []
     /// 以下三项只在 sessionQueue 上读写。
@@ -492,16 +506,21 @@ extension CameraScannerService: AVCaptureMetadataOutputObjectsDelegate {
         }
         guard !contents.isEmpty else { return }
 
-        // 跨帧去重仍按「最后一个 payload」判断；一帧里只要出现新码就放行。
         let now = Date()
-        if contents.count == 1,
-           contents[0].rawValue == lastPayload,
-           now.timeIntervalSince(lastPayloadDate) < dedupInterval {
-            return
-        }
+        guard Self.shouldAccept(
+            contents: contents,
+            now: now,
+            continuous: isContinuousMode,
+            lastPayload: lastPayload,
+            lastPayloadDate: lastPayloadDate
+        ) else { return }
+
         lastPayload = contents.last?.rawValue
         lastPayloadDate = now
-        isPaused = true
+
+        if !isContinuousMode {
+            isPaused = true
+        }
 
         let metadataRect = unionBounds
         publish { service in
@@ -514,4 +533,28 @@ extension CameraScannerService: AVCaptureMetadataOutputObjectsDelegate {
             service.onDetect?(contents)
         }
     }
+
+    /// 跨帧去重规则。抽成纯函数是为了让调试注入走完全相同的逻辑，
+    /// 而不是在测试里另写一份可能和线上不一致的副本。
+    ///
+    /// - 同一帧里多个不同码：总是放行（盘点场景一帧扫一排）。
+    /// - 单次模式：同一个码在 `dedupInterval` 内不再触发，并暂停后续取景。
+    /// - 连续模式：不同码 0.35 秒短冷却（防止逐帧刷屏）；同一个码 1.8 秒冷却，
+    ///   间隔足够久再扫一次可以主动重复入列。
+    nonisolated static func shouldAccept(
+        contents: [ScanContent],
+        now: Date,
+        continuous: Bool,
+        lastPayload: String?,
+        lastPayloadDate: Date
+    ) -> Bool {
+        let isSamePayload = contents.count == 1 && contents[0].rawValue == lastPayload
+        let elapsed = now.timeIntervalSince(lastPayloadDate)
+        if continuous {
+            let cooldown: TimeInterval = isSamePayload ? 1.8 : 0.35
+            return elapsed >= cooldown
+        }
+        return !(isSamePayload && elapsed < 2.0)
+    }
 }
+

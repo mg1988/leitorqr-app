@@ -77,6 +77,18 @@ struct ScannerView: View {
         #endif
     }()
 
+    /// 连续批量扫描模式
+    @AppStorage("scanner.isBatchMode") private var isBatchMode = false
+    @State private var batchItems: [BatchScanEntry] = []
+    @State private var showBatchReview = false
+    @State private var batchToast: String?
+    @State private var batchToastTask: Task<Void, Never>?
+
+    /// 批次里的总次数（合并后的行数 ≠ 总次数）。
+    private var batchTotalCount: Int {
+        batchItems.reduce(0) { $0 + $1.count }
+    }
+
     // MARK: - 手电筒状态（真机走 CameraScannerService，Debug 可假开）
 
     private var showsTorch: Bool {
@@ -155,20 +167,46 @@ struct ScannerView: View {
                 model.onDetected = handleDetected
                 model.onFailure = { ScanFeedback.failed() }
                 ScanFeedback.prepare()
+                #if DEBUG
+                // `LEITORQR_BATCH_MODE=1`：验收连续扫描时不用先手动点顶部的开关。
+                if DebugLaunchOptions.batchMode { isBatchMode = true }
+                // `LEITORQR_OPEN_BATCH_REVIEW=1`：直接开批次页，验收清单与底部操作。
+                if DebugLaunchOptions.openBatchReview, batchItems.isEmpty {
+                    isBatchMode = true
+                    // 其中两项故意重复，用来验收「相同的码合并成一行 ×N」。
+                    batchItems = [
+                        BatchScanEntry(content: ScanContent(rawValue: "https://loja.exemplo.pt/item/4821", barcodeFormat: .qrCode)),
+                        BatchScanEntry(content: ScanContent(rawValue: "5901234123457", barcodeFormat: .ean13), count: 3),
+                        BatchScanEntry(content: ScanContent(rawValue: "WIFI:T:WPA;S:Casa;P:segredo;;", barcodeFormat: .qrCode))
+                    ]
+                    showBatchReview = true
+                }
+                #endif
+                model.camera.setContinuousMode(isBatchMode)
                 if isActive { model.camera.activate() }
                 simulateScanIfNeeded()
+            }
+            .onChange(of: isBatchMode) { _, enabled in
+                model.camera.setContinuousMode(enabled)
             }
             .onDisappear {
                 detectTask?.cancel()
                 focusTask?.cancel()
                 importTask?.cancel()
+                batchToastTask?.cancel()
                 model.camera.deactivate()
             }
             .onChange(of: isActive) { _, active in
                 if active {
                     model.camera.activate()
                 } else {
+                    // 批次只在本次拍摄会话里有意义；切走时清掉，
+                    // 否则下次回到扫码页还挂着上一批，用户分不清哪些是新扫的。
                     model.camera.deactivate()
+                    if !batchItems.isEmpty && !showBatchReview {
+                        batchItems.removeAll()
+                        batchToast = nil
+                    }
                 }
             }
             .onChange(of: pickedItem) { _, newItem in
@@ -208,6 +246,16 @@ struct ScannerView: View {
                 } else {
                     ScanResultListView(results: detection.results)
                 }
+            }
+            .sheet(isPresented: $showBatchReview) {
+                BatchScanReviewSheet(entries: $batchItems) {
+                    batchItems.removeAll()
+                }
+            }
+            .onChange(of: showBatchReview) { _, presented in
+                // 没扫到 Wi-Fi 就手动关掉批次页时也要恢复取景，
+                // 否则相机停在批次页打开时的暂停态。
+                if !presented { model.camera.setPaused(false) }
             }
             .alert(
                 L10n.Common.error,
@@ -336,6 +384,11 @@ struct ScannerView: View {
 
             VStack(spacing: 0) {
                 topBar
+                if isBatchMode {
+                    batchStatusBar
+                        .padding(.top, 10)
+                        .transition(.move(edge: .top).combined(with: .opacity))
+                }
                 Spacer(minLength: Theme.Spacing.m)
                 lensArea
                 Spacer(minLength: Theme.Spacing.m)
@@ -357,6 +410,21 @@ struct ScannerView: View {
                 }
                 .transition(.move(edge: .top).combined(with: .opacity))
             }
+
+            if let batchToast {
+                VStack {
+                    FeedbackToast(systemImage: "rectangle.stack.fill", message: batchToast)
+                        // 连续模式下顶部还有一条批次浮条，提示要让开它的位置。
+                        .padding(.top, 64)
+                        .padding(.top, isBatchMode ? 44 : 0)
+                    Spacer(minLength: 0)
+                }
+                .transaction { transaction in
+                    // 连续扫两下时内容会换，但入场动画不该每换一次都重播一遍。
+                    transaction.animation = nil
+                }
+                .transition(.move(edge: .top).combined(with: .opacity))
+            }
         }
         .sensoryFeedback(.success, trigger: joinedSSID) { _, new in new != nil }
         // 相机页固定按深色界面渲染（和系统相机一样）：玻璃控件不随系统浅色模式变成白片，
@@ -364,8 +432,7 @@ struct ScannerView: View {
         .environment(\.colorScheme, .dark)
     }
 
-    /// 顶部：左手电、右相册，两枚同规格玻璃圆钮放进同一个玻璃容器。
-    /// 扫描页不放 PRO 皇冠（用户 11-27 要求）：这一页只做扫码，升级入口留在其他页签。
+    /// 顶部：左手电、连续扫描切换、右相册，玻璃圆钮放进同一个玻璃容器。
     private var topBar: some View {
         GlassGroup(spacing: Theme.Spacing.s) {
             HStack {
@@ -383,11 +450,58 @@ struct ScannerView: View {
 
                 Spacer(minLength: 0)
 
+                // 连续扫描模式开关
+                GlassCircleButton(
+                    systemImage: isBatchMode ? "rectangle.stack.fill" : "rectangle.stack",
+                    tint: isBatchMode ? Theme.Palette.scanLock.opacity(0.28) : nil,
+                    size: 46,
+                    accessibilityLabel: L10n.BatchScan.modeToggle,
+                    isOn: isBatchMode,
+                    onColor: Theme.Palette.scanLock
+                ) {
+                    withAnimation(Theme.Motion.snappy) {
+                        isBatchMode.toggle()
+                        model.camera.setContinuousMode(isBatchMode)
+                    }
+                }
+                .sensoryFeedback(.selection, trigger: isBatchMode)
+
                 PhotosGlassPicker(pickedItem: $pickedItem, style: .icon, iconSize: 46)
             }
         }
         .padding(.horizontal, Theme.Spacing.pageMargin)
         .padding(.top, Theme.Spacing.xs)
+    }
+
+    /// 连续模式下的悬浮状态浮条
+    private var batchStatusBar: some View {
+        Button {
+            showBatchReview = true
+        } label: {
+            HStack(spacing: 8) {
+                Image(systemName: "rectangle.stack.fill")
+                    .font(.system(size: 13, weight: .bold))
+                    .foregroundStyle(Theme.Palette.scanLock)
+
+                Text(L10n.BatchScan.statusBadge(batchTotalCount))
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .contentTransition(.numericText(value: Double(batchTotalCount)))
+
+                Text(L10n.BatchScan.viewBatch)
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(Theme.Palette.scanLock)
+
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 11, weight: .bold))
+                    .foregroundStyle(Theme.Palette.scanLock)
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 8)
+            .glassSurface(.capsule, tone: .dark)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(L10n.BatchScan.statusBadge(batchTotalCount))
     }
 
     /// 取景框占位 + 提示胶囊。取景框本身由背景里的 `ScannerViewfinder` 画（这里只报告位置），
@@ -567,6 +681,30 @@ struct ScannerView: View {
         let fromCamera = contents.first?.source == .camera
         let target = fromCamera ? lockTarget(from: model.camera.lastDetectionRect) : nil
 
+        if isBatchMode && fromCamera {
+            // 连续扫描模式：记入批次、触发轻微绿闪脉冲，保持相机取景不中断。
+            // 落库已在上面 `saveToHistory` 完成——批次只是「扫过哪些」的视图，
+            // 不能只存在内存里，否则离开这一页就全丢了。
+            var mergedResults: [(entry: BatchScanEntry, repeated: Bool)] = []
+            for content in contents {
+                mergedResults.append(mergeIntoBatch(content))
+            }
+            detectTask?.cancel()
+            withAnimation(Theme.Motion.resolve(Theme.Motion.snappy, reduceMotion: reduceMotion)) {
+                lockRect = reduceMotion ? nil : target
+                showSuccess = true
+            }
+            if let first = mergedResults.first {
+                showBatchToast(first.entry, repeated: first.repeated)
+            }
+            detectTask = Task { @MainActor in
+                try? await Task.sleep(nanoseconds: 280_000_000)
+                guard !Task.isCancelled else { return }
+                releaseLock()
+            }
+            return
+        }
+
         detectTask?.cancel()
         withAnimation(Theme.Motion.resolve(Theme.Motion.success, reduceMotion: reduceMotion)) {
             lockRect = reduceMotion ? nil : target
@@ -615,6 +753,41 @@ struct ScannerView: View {
             guard !Task.isCancelled else { return }
             withAnimation(Theme.Motion.fade) { joinedSSID = nil }
         }
+    }
+
+    /// 连续扫描模式下顶部弹出轻量浮条：新码显示编号，重复码显示已累计几次。
+    private func showBatchToast(_ entry: BatchScanEntry, repeated: Bool) {
+        batchToastTask?.cancel()
+        let position = (batchItems.firstIndex { $0.id == entry.id } ?? 0) + 1
+        let preview = entry.rawValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        let display = preview.count > 20 ? "\(preview.prefix(18))…" : preview
+        let headline = repeated
+            ? L10n.BatchScan.itemMerged(position, count: entry.count)
+            : L10n.BatchScan.itemAdded(position)
+        withAnimation(Theme.Motion.resolve(Theme.Motion.snappy, reduceMotion: reduceMotion)) {
+            batchToast = "\(headline): \(display)"
+        }
+        batchToastTask = Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 1_800_000_000)
+            guard !Task.isCancelled else { return }
+            withAnimation(Theme.Motion.fade) { batchToast = nil }
+        }
+    }
+
+    /// 把一次命中并入批次：内容相同的行只累计次数，不新增行。
+    /// 返回这一行和它是否是重复命中（用于浮条文案）。
+    @discardableResult
+    private func mergeIntoBatch(_ content: ScanContent) -> (entry: BatchScanEntry, repeated: Bool) {
+        // 按内容本身比较，不按 id：每次识别都会生成新的 ScanContent。
+        if let index = batchItems.firstIndex(where: { $0.rawValue == content.rawValue }) {
+            batchItems[index].count += 1
+            return (batchItems[index], true)
+        }
+        let entry = BatchScanEntry(content: content)
+        withAnimation(Theme.Motion.resolve(Theme.Motion.smooth, reduceMotion: reduceMotion)) {
+            batchItems.append(entry)
+        }
+        return (entry, false)
     }
 
     /// 码的外接矩形 → 四角的锁定目标：四周外扩一点，再保证不小于 88pt、不出屏幕。
@@ -677,12 +850,19 @@ struct ScannerView: View {
         let payloads = raw.components(separatedBy: "|||")
             .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
             .filter { !$0.isEmpty }
-        let contents = payloads.map {
-            ScanContent(rawValue: $0, barcodeFormat: DebugLaunchOptions.simulatedFormat, source: .camera)
+        let contents = payloads.map { payload -> ScanContent in
+            let format = DebugLaunchOptions.inferFormat(for: payload)
+            return ScanContent(rawValue: payload, barcodeFormat: format, source: .camera)
         }
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: 1_200_000_000)
             model.simulateDetects(contents)
+            // `LEITORQR_BATCH_REVIEW_AFTER_SCAN=1`：注入结束后自动打开批次页，
+            // 验收「真实扫描 → 合并 → 清点」整条链路。
+            if DebugLaunchOptions.batchReviewAfterScan {
+                try? await Task.sleep(nanoseconds: 900_000_000)
+                showBatchReview = true
+            }
         }
         #endif
     }

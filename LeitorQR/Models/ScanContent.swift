@@ -225,3 +225,20 @@ struct ScanContent: Identifiable, Hashable {
         return nil
     }
 }
+
+/// 连续扫描批次里的一行。同一个内容重复扫到时只累计次数，不重复占行——
+/// 盘点时「两瓶同款牛奶」应该是一行 ×2，而不是两行一样的。
+struct BatchScanEntry: Identifiable, Equatable {
+    let id: UUID
+    var content: ScanContent
+    var count: Int
+
+    init(content: ScanContent, count: Int = 1) {
+        // 用内容的 id 当行 id：同一个码合并后行身份稳定，列表动画不会闪。
+        self.id = content.id
+        self.content = content
+        self.count = count
+    }
+
+    var rawValue: String { content.rawValue }
+}

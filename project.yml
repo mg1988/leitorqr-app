@@ -31,6 +31,13 @@ targets:
     platform: iOS
     sources:
       - path: LeitorQR
+        # 风险名单是二进制/数据资源，作为目录整体拷进 bundle（保留 ThreatFeed/ 这一层），
+        # 否则 XcodeGen 会把三个文件摊到 bundle 根目录。
+        excludes:
+          - Resources/ThreatFeed
+      - path: LeitorQR/Resources/ThreatFeed
+        type: folder
+        buildPhase: resources
     settings:
       base:
         INFOPLIST_FILE: Support/Info.plist

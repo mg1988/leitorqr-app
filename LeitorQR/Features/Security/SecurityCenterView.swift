@@ -10,6 +10,24 @@ struct SecurityCenterView: View {
         List {
             Section {
                 securityLink(
+                    icon: "checkmark.seal.fill",
+                    tint: Theme.Palette.primaryFill,
+                    title: L10n.Security.knownSafeTitle,
+                    subtitle: L10n.Security.knownSafeSubtitle,
+                    gate: nil,
+                    locked: false
+                ) { KnownSafeDomainsView() }
+
+                securityLink(
+                    icon: "shield.lefthalf.filled",
+                    tint: Theme.Palette.error,
+                    title: L10n.Security.threatFeedTitle,
+                    subtitle: L10n.Security.threatFeedSubtitle,
+                    gate: nil,
+                    locked: false
+                ) { ThreatFeedView() }
+
+                securityLink(
                     icon: "clock.arrow.circlepath",
                     tint: Theme.Palette.primaryFill,
                     title: L10n.Security.historyTitle,
@@ -58,21 +76,24 @@ struct SecurityCenterView: View {
 
     /// 付费用户直接进功能页；未付费点整行就走同一个付费墙入口，
     /// 不用 `.disabled + onTapGesture`（disabled 会吞掉手势）。
+    /// `gate` 为 nil 表示这个入口免费开放。
     @ViewBuilder
     private func securityLink<Destination: View>(
         icon: String,
         tint: Color,
         title: String,
         subtitle: String,
-        gate: String,
+        gate: String?,
+        locked: Bool? = nil,
         @ViewBuilder destination: () -> Destination
     ) -> some View {
-        let row = featureRow(icon: icon, tint: tint, title: title, subtitle: subtitle, locked: !isPremium)
-        if isPremium {
+        let isLocked = locked ?? !isPremium
+        let row = featureRow(icon: icon, tint: tint, title: title, subtitle: subtitle, locked: isLocked)
+        if !isLocked || gate == nil {
             NavigationLink { destination() } label: { row }
         } else {
             Button {
-                PaywallTriggerManager.shared.triggerFeatureGate(gate)
+                if let gate { PaywallTriggerManager.shared.triggerFeatureGate(gate) }
             } label: {
                 row
             }

@@ -61,6 +61,41 @@ enum L10n {
         static var connecting: String { LanguageManager.localized("scanner.connecting", comment: "A iniciar a câmara") }
     }
 
+    enum BatchScan {
+        static var modeToggle: String { LanguageManager.localized("batch.scan.modeToggle", comment: "Modo de leitura contínua") }
+        static var title: String { LanguageManager.localized("batch.scan.title", comment: "Lote de leitura") }
+        static var emptyTitle: String { LanguageManager.localized("batch.scan.emptyTitle", comment: "Nenhum código no lote") }
+        static var emptyMessage: String { LanguageManager.localized("batch.scan.emptyMessage", comment: "Aponte a câmara para os códigos. Eles serão adicionados automaticamente à lista.") }
+        static func countHeader(_ count: Int) -> String {
+            String(format: LanguageManager.localized("batch.scan.countHeader", comment: "%d códigos lidos"), count)
+        }
+        /// 表头：行数与总次数分开说，合并后「5 项、共 8 次」比单说 8 条更准确。
+        static func countHeaderDetail(_ lines: Int, _ total: Int) -> String {
+            String(format: LanguageManager.localized("batch.scan.countHeaderDetail", comment: "%1$d itens · %2$d leituras"), lines, total)
+        }
+        static func repeatCount(_ count: Int) -> String {
+            String(format: LanguageManager.localized("batch.scan.repeatCount", comment: "×%d leituras"), count)
+        }
+        /// 新码入列。
+        static func itemAdded(_ position: Int) -> String {
+            String(format: LanguageManager.localized("batch.scan.itemAdded", comment: "#%d adicionado"), position)
+        }
+        /// 同一个码再次扫到，合并到已有那一行。
+        static func itemMerged(_ position: Int, count: Int) -> String {
+            String(format: LanguageManager.localized("batch.scan.itemMerged", comment: "#%1$d repetido, agora %2$d×"), position, count)
+        }
+        static var copyAll: String { LanguageManager.localized("batch.scan.copyAll", comment: "Copiar todos") }
+        static func copiedAll(_ count: Int) -> String {
+            String(format: LanguageManager.localized("batch.scan.copiedAll", comment: "%d códigos copiados"), count)
+        }
+        static var export: String { LanguageManager.localized("batch.scan.export", comment: "Exportar") }
+        static var clear: String { LanguageManager.localized("batch.scan.clear", comment: "Limpar lote") }
+        static func statusBadge(_ count: Int) -> String {
+            String(format: LanguageManager.localized("batch.scan.statusBadge", comment: "Lote: %d"), count)
+        }
+        static var viewBatch: String { LanguageManager.localized("batch.scan.viewBatch", comment: "Ver lote") }
+    }
+
     enum Result {
         static var title: String { LanguageManager.localized("result.title", comment: "Título do resultado") }
         static var open: String { LanguageManager.localized("result.open", comment: "Abrir") }
@@ -160,6 +195,8 @@ enum L10n {
         static var riskDisclaimer: String { LanguageManager.localized("result.risk.disclaimer", comment: "Aviso de verificação de link") }
         static var riskTrusted: String { LanguageManager.localized("result.risk.trusted", comment: "Confiável") }
         static var riskTrustedDetail: String { LanguageManager.localized("result.risk.trusted.detail", comment: "Este domínio está na sua lista de confiança") }
+        static var riskKnownSafe: String { LanguageManager.localized("result.risk.knownSafe", comment: "Domínio conhecido") }
+        static var riskKnownSafeDetail: String { LanguageManager.localized("result.risk.knownSafeDetail", comment: "Este domínio está na lista incluída na app") }
         static var riskAddWhitelist: String { LanguageManager.localized("result.risk.addWhitelist", comment: "Adicionar à lista de confiança") }
     }
 
@@ -204,6 +241,20 @@ enum L10n {
         static var whitelistPlaceholder: String { LanguageManager.localized("security.whitelist.placeholder", comment: "exemplo.com") }
         static var whitelistAddTitle: String { LanguageManager.localized("security.whitelist.add.title", comment: "Adicionar domínio") }
         static var whitelistInvalid: String { LanguageManager.localized("security.whitelist.invalid", comment: "Introduza um domínio válido") }
+
+        static var knownSafeTitle: String { LanguageManager.localized("security.knownSafe.title", comment: "Sites verificados") }
+        static var knownSafeSubtitle: String { LanguageManager.localized("security.knownSafe.subtitle", comment: "Consulte a lista incluída") }
+        static var knownSafeNote: String { LanguageManager.localized("security.knownSafe.note", comment: "A lista é local e atualizada com a app") }
+        static var knownSafeSearch: String { LanguageManager.localized("security.knownSafe.search", comment: "Pesquisar domínio") }
+        static var knownSafeCount: String { LanguageManager.localized("security.knownSafe.count", comment: "%d domínios na lista") }
+        static var knownSafeEmpty: String { LanguageManager.localized("security.knownSafe.empty", comment: "Nenhum domínio encontrado") }
+
+        static var threatFeedTitle: String { LanguageManager.localized("security.threatFeed.title", comment: "Lista de sites de risco") }
+        static var threatFeedSubtitle: String { LanguageManager.localized("security.threatFeed.subtitle", comment: "Lista incluída, atualizada por versão") }
+        static var threatFeedCount: String { LanguageManager.localized("security.threatFeed.count", comment: "%d entradas na lista") }
+        static var threatFeedUpdated: String { LanguageManager.localized("security.threatFeed.updated", comment: "Dados de %@, atualiza com novas versões") }
+        static var threatFeedNeverUpdated: String { LanguageManager.localized("security.threatFeed.neverUpdated", comment: "Lista incluída na app") }
+        static var threatFeedFooter: String { LanguageManager.localized("security.threatFeed.footer", comment: "Lista incluída e atualizada com a app; verificação local") }
 
         static var batchTitle: String { LanguageManager.localized("security.batch.title", comment: "Verificação em massa") }
         static var batchSubtitle: String { LanguageManager.localized("security.batch.subtitle", comment: "Verifique várias imagens de uma vez") }
@@ -564,6 +615,21 @@ enum L10n {
         static func selectDeleteMessage(_ count: Int) -> String {
             String(format: LanguageManager.localized("history.select.deleteMessage", comment: "Aviso de eliminação múltipla"), count)
         }
+
+        // 导入与导出
+        static var exportTitle: String { LanguageManager.localized("history.export.title", comment: "Exportar histórico") }
+        static var importTitle: String { LanguageManager.localized("history.import.title", comment: "Importar de ficheiro") }
+        static var exportCSV: String { LanguageManager.localized("history.export.csv", comment: "Exportar CSV (Excel)") }
+        static var exportJSON: String { LanguageManager.localized("history.export.json", comment: "Exportar JSON") }
+        static var exportTXT: String { LanguageManager.localized("history.export.txt", comment: "Exportar TXT") }
+        static var exportSelected: String { LanguageManager.localized("history.export.selected", comment: "Exportar selecionados") }
+        static func exportFreeLimitNote(_ visible: Int, _ total: Int) -> String {
+            String(format: LanguageManager.localized("history.export.freeLimitNote", comment: "Exporta apenas %d dos %d registos no plano gratuito"), visible, total)
+        }
+        static func importSuccess(_ count: Int) -> String {
+            String(format: LanguageManager.localized("history.import.success", comment: "%d registos importados"), count)
+        }
+        static var importFailed: String { LanguageManager.localized("history.import.failed", comment: "Falha ao importar") }
 
         // 空状态与操作
         static var scanNow: String { LanguageManager.localized("history.empty.scanNow", comment: "Escanear agora") }

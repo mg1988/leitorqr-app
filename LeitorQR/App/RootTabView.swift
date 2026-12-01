@@ -286,6 +286,10 @@ private struct DebugLaunchModifier: ViewModifier {
             NavigationStack { LegalDocumentView(type: .terms, isModal: true) }
         case .security:
             NavigationStack { SecurityCenterView() }
+        case .knownSafe:
+            NavigationStack { KnownSafeDomainsView() }
+        case .threatFeed:
+            NavigationStack { ThreatFeedView() }
         case .riskHistory:
             NavigationStack { RiskHistoryView() }
         case .whitelist:
@@ -307,6 +311,8 @@ private enum DebugOverlay: String, Identifiable {
     case privacy
     case terms
     case security
+    case knownSafe
+    case threatFeed
     case riskHistory
     case whitelist
     case batchRisk

@@ -142,6 +142,9 @@ struct GlassCircleButton: View {
     var accessibilityLabel: String
     /// 开启态的无障碍值，仅在手电筒这类可切换控件上提供。
     var isOn: Bool?
+    /// 开启态的图标色。默认手电筒的暖黄；其他开关（如连续扫描）要传自己的颜色，
+    /// 否则会被染成手电筒色，看起来像开错了开关。
+    var onColor: Color = Theme.Palette.torch
     let action: () -> Void
 
     var body: some View {
@@ -150,7 +153,7 @@ struct GlassCircleButton: View {
                 Image(systemName: systemImage)
                     .font(.system(size: 16, weight: .semibold))
                     .symbolRenderingMode(.hierarchical)
-                    .foregroundStyle(isOn == true ? Theme.Palette.torch : .white)
+                    .foregroundStyle(isOn == true ? onColor : .white)
                     .frame(width: size, height: size)
                     .contentShape(Circle())
 
@@ -158,7 +161,7 @@ struct GlassCircleButton: View {
                 // `Circle().fill(...).blur(radius:8)` 让按钮视觉直径大了近一圈。
                 if isOn == true {
                     Circle()
-                        .strokeBorder(Theme.Palette.torch.opacity(0.55), lineWidth: 1.2)
+                        .strokeBorder(onColor.opacity(0.55), lineWidth: 1.2)
                         .frame(width: size - 3, height: size - 3)
                 }
             }

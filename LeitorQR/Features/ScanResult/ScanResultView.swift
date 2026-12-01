@@ -752,10 +752,11 @@ struct ScanResultContent: View {
         return Group {
             if let url = content.openableURL, let assessment {
                 let trusted = isTrusted(url.host)
+                let knownSafe = !trusted && SafeDomainCatalog.isTrusted(url.host ?? "")
                 let tone = trusted ? QRRiskLevel.low : assessment.level
                 VStack(alignment: .leading, spacing: Theme.Spacing.s) {
                     HStack(alignment: .center, spacing: Theme.Spacing.xs) {
-                        Image(systemName: trusted ? "checkmark.shield.fill" : riskSymbol(assessment.level))
+                        Image(systemName: trusted || knownSafe ? "checkmark.shield.fill" : riskSymbol(assessment.level))
                             .font(.system(size: 17, weight: .semibold))
                             .foregroundStyle(riskColor(tone))
                             .symbolEffect(.bounce, value: trusted)
@@ -763,7 +764,7 @@ struct ScanResultContent: View {
                             .font(Theme.Typography.bodyEmphasis)
                             .foregroundStyle(Theme.Palette.textPrimary)
                         Spacer(minLength: 0)
-                        Text(trusted ? L10n.Result.riskTrusted : riskLabel(assessment.level))
+                        Text(trusted ? L10n.Result.riskTrusted : (knownSafe ? L10n.Result.riskKnownSafe : riskLabel(assessment.level)))
                             .font(Theme.Typography.caption.weight(.semibold))
                             .foregroundStyle(riskColor(tone))
                             .contentTransition(.opacity)
@@ -776,6 +777,11 @@ struct ScanResultContent: View {
                         Text(L10n.Result.riskTrustedDetail)
                             .font(Theme.Typography.caption)
                             .foregroundStyle(Theme.Palette.textSecondary)
+                    } else if knownSafe {
+                        Text(L10n.Result.riskKnownSafeDetail)
+                            .font(Theme.Typography.caption)
+                            .foregroundStyle(Theme.Palette.textSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
                     } else if assessment.findings.isEmpty {
                         Text(L10n.Result.riskNone)
                             .font(Theme.Typography.caption)

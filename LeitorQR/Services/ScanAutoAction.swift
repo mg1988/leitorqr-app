@@ -60,6 +60,10 @@ enum ScanAutoActionResolver {
                   let url = content.openableURL else {
                 return .showResults
             }
+            // 内置风险名单命中：无论开关怎么设，都要先让用户看到提示，绝不自动打开。
+            if ThreatFeed.lookup(url, in: ThreatFeed.current) != nil {
+                return .showResults
+            }
             // 白名单域名视为可信；否则只有零命中（low）才自动打开。
             let trusted = RiskStore.isTrusted(url.host ?? "")
             let assessment = QRRiskAnalyzer.analyze(url)

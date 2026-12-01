@@ -209,6 +209,32 @@ enum DebugLaunchOptions {
         ProcessInfo.processInfo.environment["LEITORQR_SIMULATE_SCAN"]
     }
 
+    /// `LEITORQR_BATCH_MODE=1` 启动时打开「连续扫描」开关，验收批次浮条与批次页。
+    static var batchMode: Bool {
+        ProcessInfo.processInfo.environment["LEITORQR_BATCH_MODE"] == "1"
+    }
+
+    /// `LEITORQR_OPEN_BATCH_REVIEW=1` 用几条示例直接打开批次页，验收清单与底部操作。
+    static var openBatchReview: Bool {
+        ProcessInfo.processInfo.environment["LEITORQR_OPEN_BATCH_REVIEW"] == "1"
+    }
+
+    /// `LEITORQR_OPEN_BATCH_DETAIL=1` 打开批次页时直接展开第一行详情。
+    static var openBatchDetail: Bool {
+        ProcessInfo.processInfo.environment["LEITORQR_OPEN_BATCH_DETAIL"] == "1"
+    }
+
+    /// `LEITORQR_BATCH_REVIEW_AFTER_SCAN=1` 注入扫描后自动打开批次页，
+    /// 验收「真实扫描 → 合并 → 清点」的完整链路（而不是用示例数据）。
+    static var batchReviewAfterScan: Bool {
+        ProcessInfo.processInfo.environment["LEITORQR_BATCH_REVIEW_AFTER_SCAN"] == "1"
+    }
+
+    /// `LEITORQR_HISTORY_MENU=1` 启动即展开历史页右上角菜单，验收新加的导入 / 导出入口。
+    static var openHistoryMenu: Bool {
+        ProcessInfo.processInfo.environment["LEITORQR_HISTORY_MENU"] == "1"
+    }
+
     /// `LEITORQR_SIMULATE_FORMAT=ean13` 注入识别时用的码制（默认 qrCode）。
     /// 出商店图要展示"能读商品条码"时，光有 13 位数字不够，格式标记也得对。
     static var simulatedFormat: BarcodeFormat {
@@ -216,6 +242,20 @@ enum DebugLaunchOptions {
             return .qrCode
         }
         return BarcodeFormat(rawValue: raw) ?? .qrCode
+    }
+
+    /// 注入用的码制：显式指定优先，否则按内容猜。
+    /// 真实相机由 AVFoundation 给出码制；注入如果一律用 QR，
+    /// 13 位数字会被当成文本，验收结果和真机不一致。
+    static func inferFormat(for payload: String) -> BarcodeFormat {
+        if let raw = ProcessInfo.processInfo.environment["LEITORQR_SIMULATE_FORMAT"] {
+            return BarcodeFormat(rawValue: raw) ?? .qrCode
+        }
+        let trimmed = payload.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.count == 13, trimmed.allSatisfy(\.isNumber) { return .ean13 }
+        if trimmed.count == 8, trimmed.allSatisfy(\.isNumber) { return .ean8 }
+        // 其余（网址、Wi-Fi、文本）真实场景里都来自二维码。
+        return .qrCode
     }
 
     /// `LEITORQR_SHORTCUT_WIFI=1`：启动时等同于执行了快捷指令「扫码连 Wi-Fi」，

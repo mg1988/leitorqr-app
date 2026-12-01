@@ -1,6 +1,7 @@
 import SwiftData
 import SwiftUI
 import UIKit
+import UniformTypeIdentifiers
 
 /// 历史记录日期分组模型
 struct HistoryDateSection: Identifiable {
@@ -52,6 +53,15 @@ struct HistoryView: View {
     @State private var commitTask: Task<Void, Never>?
     @State private var toast: HistoryToast?
     @State private var toastTask: Task<Void, Never>?
+
+    // 导出与导入状态
+    @State private var shareURL: URL?
+    @State private var showShareSheet = false
+    @State private var showFileImporter = false
+    #if DEBUG
+    /// 仅验收用：把菜单内容单独当 sheet 展示。
+    @State private var showDebugMenu = false
+    #endif
 
 
     /// 来源筛选在菜单里，激活时用指示条提示；类型筛选有常驻芯片，不再重复提示。
@@ -226,6 +236,40 @@ struct HistoryView: View {
             .sheet(isPresented: $showAddSheet) {
                 AddHistoryRecordSheet()
             }
+            .sheet(isPresented: $showShareSheet) {
+                if let shareURL {
+                    ShareActivityView(activityItems: [shareURL])
+                }
+            }
+            #if DEBUG
+            .sheet(isPresented: $showDebugMenu) {
+                NavigationStack {
+                    List { historyMenuContent }
+                        .listStyle(.insetGrouped)
+                        .navigationTitle(L10n.History.sortMenuTitle)
+                        .navigationBarTitleDisplayMode(.inline)
+                        .toolbar {
+                            ToolbarItem(placement: .topBarTrailing) {
+                                Button(L10n.Common.done) { showDebugMenu = false }
+                            }
+                        }
+                }
+                .presentationDetents([.medium, .large])
+            }
+            #endif
+            .fileImporter(
+                isPresented: $showFileImporter,
+                allowedContentTypes: [.commaSeparatedText, .json, .plainText],
+                allowsMultipleSelection: false
+            ) { result in
+                switch result {
+                case .success(let urls):
+                    guard let url = urls.first else { return }
+                    importRecords(from: url)
+                case .failure:
+                    showToast(.message(L10n.History.importFailed), duration: 2.5)
+                }
+            }
             .sensoryFeedback(.selection, trigger: selectedFilter)
             .onChange(of: records.count) { _, _ in
                 openDetailIfNeeded()
@@ -239,6 +283,11 @@ struct HistoryView: View {
                 seedGeneratedIfNeeded()
                 openDetailIfNeeded()
                 applyDebugOptions()
+                #if DEBUG
+                // `LEITORQR_HISTORY_MENU=1`：simctl 点不了按钮，直接把菜单内容当 sheet 呈现，
+                // 用来验收导入 / 导出入口的排版。
+                if DebugLaunchOptions.openHistoryMenu { showDebugMenu = true }
+                #endif
             }
             .onDisappear {
                 commitPendingDeletion()
@@ -321,6 +370,20 @@ struct HistoryView: View {
 
     private var menuButton: some View {
         Menu {
+            historyMenuContent
+        } label: {
+            // 与旁边 3D 银色皇冠统一到同一灰阶；来源筛选激活时用主色提示状态。
+            Image(systemName: isSourceFiltered ? "line.3.horizontal.decrease.circle.fill" : "ellipsis.circle")
+                .font(.system(size: 19))
+                .foregroundStyle(isSourceFiltered ? Theme.Palette.primary : Theme.Palette.textSecondary)
+                .contentTransition(.symbolEffect(.replace))
+        }
+        .accessibilityLabel(L10n.History.sortMenuTitle)
+    }
+
+    @ViewBuilder
+    private var historyMenuContent: some View {
+        Group {
             // 排序选项
             Section(L10n.History.menuSortTitle) {
                 Picker(L10n.History.menuSortTitle, selection: $selectedSort.animation(motion(Theme.Motion.smooth))) {
@@ -350,6 +413,45 @@ struct HistoryView: View {
                 }
             }
 
+            // 导入与导出
+            Section {
+                if !visibleRecords.isEmpty {
+                    Menu {
+                        Button {
+                            exportRecords(visibleRecords, as: .csv)
+                        } label: {
+                            Label(L10n.History.exportCSV, systemImage: "tablecells")
+                        }
+
+                        Button {
+                            exportRecords(visibleRecords, as: .json)
+                        } label: {
+                            Label(L10n.History.exportJSON, systemImage: "curlybraces")
+                        }
+
+                        Button {
+                            exportRecords(visibleRecords, as: .txt)
+                        } label: {
+                            Label(L10n.History.exportTXT, systemImage: "doc.plaintext")
+                        }
+                    } label: {
+                        Label(L10n.History.exportTitle, systemImage: "square.and.arrow.up")
+                    }
+                }
+
+                Button {
+                    showFileImporter = true
+                } label: {
+                    Label(L10n.History.importTitle, systemImage: "square.and.arrow.down")
+                }
+            } footer: {
+                // 免费版只展示 10 条：导出的是「看得见的这些」，把这件事说清楚，
+                // 否则用户会以为导出漏了数据。
+                if !subscriptions.isPremium, liveRecords.count > visibleRecords.count {
+                    Text(L10n.History.exportFreeLimitNote(visibleRecords.count, liveRecords.count))
+                }
+            }
+
             // 清空全部（仅在有记录时可用；不可撤销，保留二次确认）
             if !visibleRecords.isEmpty {
                 Section {
@@ -360,14 +462,7 @@ struct HistoryView: View {
                     }
                 }
             }
-        } label: {
-            // 与旁边 3D 银色皇冠统一到同一灰阶；来源筛选激活时用主色提示状态。
-            Image(systemName: isSourceFiltered ? "line.3.horizontal.decrease.circle.fill" : "ellipsis.circle")
-                .font(.system(size: 19))
-                .foregroundStyle(isSourceFiltered ? Theme.Palette.primary : Theme.Palette.textSecondary)
-                .contentTransition(.symbolEffect(.replace))
         }
-        .accessibilityLabel(L10n.History.sortMenuTitle)
     }
 
     // MARK: - 批量选择
@@ -379,7 +474,38 @@ struct HistoryView: View {
                 .foregroundStyle(Theme.Palette.primary)
                 .contentTransition(.numericText())
 
-            Spacer()
+            if !selectedIDs.isEmpty {
+                Menu {
+                    Button {
+                        let selectedRecords = visibleRecords.filter { selectedIDs.contains($0.id) }
+                        exportRecords(selectedRecords, as: .csv)
+                    } label: {
+                        Label(L10n.History.exportCSV, systemImage: "tablecells")
+                    }
+
+                    Button {
+                        let selectedRecords = visibleRecords.filter { selectedIDs.contains($0.id) }
+                        exportRecords(selectedRecords, as: .json)
+                    } label: {
+                        Label(L10n.History.exportJSON, systemImage: "curlybraces")
+                    }
+
+                    Button {
+                        let selectedRecords = visibleRecords.filter { selectedIDs.contains($0.id) }
+                        exportRecords(selectedRecords, as: .txt)
+                    } label: {
+                        Label(L10n.History.exportTXT, systemImage: "doc.plaintext")
+                    }
+                } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: "square.and.arrow.up")
+                        Text(L10n.History.exportSelected)
+                    }
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(Theme.Palette.primary)
+                }
+                .padding(.trailing, 6)
+            }
 
             Button {
                 let allIDs = Set(filteredRecords.map(\.id))
@@ -520,12 +646,40 @@ struct HistoryView: View {
                     )
                 case .copied:
                     FeedbackToast(systemImage: "checkmark.circle.fill", message: L10n.Result.copied)
+                case .message(let text):
+                    FeedbackToast(systemImage: "checkmark.circle.fill", message: text)
                 }
             }
             .padding(.bottom, Theme.Spacing.s)
             .padding(.horizontal, Theme.Spacing.pageMargin)
             .transition(.toast)
             .id(toast.kind)
+        }
+    }
+
+    // MARK: - 导入与导出操作
+
+    private func exportRecords(_ records: [ScanRecord], as format: HistoryTransferService.ExportFormat) {
+        do {
+            let url = try HistoryTransferService.createExportFile(records: records, format: format)
+            shareURL = url
+            showShareSheet = true
+        } catch {
+            showToast(.message(L10n.Common.error), duration: 2.0)
+        }
+    }
+
+    private func importRecords(from url: URL) {
+        Task { @MainActor in
+            do {
+                let count = try HistoryTransferService.importFile(
+                    from: url,
+                    into: modelContext
+                )
+                showToast(.message(L10n.History.importSuccess(count)), duration: 2.5)
+            } catch {
+                showToast(.message(L10n.History.importFailed), duration: 2.5)
+            }
         }
     }
 
@@ -959,12 +1113,14 @@ private struct HeroButtonStyle: ViewModifier {
 private enum HistoryToast: Equatable {
     case deleted(Int)
     case copied
+    case message(String)
 
     /// 种类不变时（连续删除）只更新数字，不重播入场动画。
     var kind: String {
         switch self {
         case .deleted: return "deleted"
         case .copied: return "copied"
+        case .message: return "message"
         }
     }
 }

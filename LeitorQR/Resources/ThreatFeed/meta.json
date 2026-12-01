@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "prefixBytes": 6,
+  "generatedAt": "2026-12-01T02:27:04Z",
+  "domainEntries": 150470,
+  "urlEntries": 300,
+  "feeds": [
+    {
+      "name": "Phishing Army",
+      "url": "https://phishing.army/download/phishing_army_blocklist_extended.txt",
+      "domains": 146727,
+      "urls": 0
+    },
+    {
+      "name": "malware-filter",
+      "url": "https://malware-filter.gitlab.io/malware-filter/phishing-filter.txt",
+      "domains": 3522,
+      "urls": 0
+    },
+    {
+      "name": "CERT Polska",
+      "url": "https://hole.cert.pl/domains/v2/domains.txt",
+      "domains": 220,
+      "urls": 0
+    },
+    {
+      "name": "OpenPhish",
+      "url": "https://raw.githubusercontent.com/openphish/public_feed/refs/heads/main/feed.txt",
+      "domains": 1,
+      "urls": 300
+    }
+  ]
+}

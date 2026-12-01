@@ -64,9 +64,14 @@ struct LeitorQRApp: App {
                 .environmentObject(subscriptions)
                 .tint(Theme.Palette.primary)
                 .task {
+                    // 加载内置风险名单（纯本地文件，没有网络请求）。
+                    ThreatFeedStore.shared.start()
                     #if DEBUG
                     // 放在订阅检查之前：simctl 启动没有 StoreKit 配置，订阅那步可能很慢。
                     BarcodeDebugDump.runIfNeeded()
+                    TransferDebugCheck.runIfNeeded()
+                    TransferDebugCheck.runRiskCheckIfNeeded()
+                    TransferDebugCheck.runThreatFeedCheckIfNeeded()
                     #endif
                     await subscriptions.start()
                 }
