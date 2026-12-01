@@ -77,6 +77,7 @@ enum HistoryCategoryFilter: String, CaseIterable, Identifiable {
     case website
     case wifi
     case hasNote
+    case favorite
 
     var id: String { rawValue }
 
@@ -88,6 +89,7 @@ enum HistoryCategoryFilter: String, CaseIterable, Identifiable {
         case .website: return L10n.History.filterWebsite
         case .wifi: return L10n.History.filterWiFi
         case .hasNote: return L10n.History.filterHasNote
+        case .favorite: return L10n.History.filterFavorite
         }
     }
 
@@ -99,6 +101,7 @@ enum HistoryCategoryFilter: String, CaseIterable, Identifiable {
         case .website: return "safari"
         case .wifi: return "wifi"
         case .hasNote: return "note.text"
+        case .favorite: return "star.fill"
         }
     }
 
@@ -114,6 +117,8 @@ enum HistoryCategoryFilter: String, CaseIterable, Identifiable {
             return record.contentType == .url
         case .wifi:
             return record.contentType == .wifi
+        case .favorite:
+            return record.isFavorite
         case .hasNote:
             return record.trimmedNote != nil
         }

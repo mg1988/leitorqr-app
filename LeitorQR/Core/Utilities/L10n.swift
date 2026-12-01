@@ -571,6 +571,13 @@ enum L10n {
         static var filterBarcode: String { LanguageManager.localized("history.filter.barcode", comment: "Código de barras") }
         static var filterWebsite: String { LanguageManager.localized("history.filter.website", comment: "Website") }
         static var filterWiFi: String { LanguageManager.localized("history.filter.wifi", comment: "Wi-Fi") }
+        static var filterFavorite: String { LanguageManager.localized("history.filter.favorite", comment: "Favoritos") }
+        static var pinnedSection: String { LanguageManager.localized("history.pinned.section", comment: "Secção de fixados") }
+        static var pin: String { LanguageManager.localized("history.pin", comment: "Fixar") }
+        static var unpin: String { LanguageManager.localized("history.unpin", comment: "Desafixar") }
+        static var favorite: String { LanguageManager.localized("history.favorite", comment: "Favoritar") }
+        static var unfavorite: String { LanguageManager.localized("history.unfavorite", comment: "Desfavoritar") }
+        static var pinnedHint: String { LanguageManager.localized("history.pinned.hint", comment: "Dica: deslizar para fixar") }
         static var filterHasNote: String { LanguageManager.localized("history.filter.hasNote", comment: "Com nota") }
 
         // 排序与多维筛选

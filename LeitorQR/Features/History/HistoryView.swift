@@ -117,10 +117,22 @@ struct HistoryView: View {
         }
     }
 
+    /// 置顶记录：按 pinOrder 升序（越晚置顶越靠前），不进日期分组。
+    private var pinnedRecords: [ScanRecord] {
+        filteredRecords
+            .filter(\.isPinned)
+            .sorted { $0.pinOrder < $1.pinOrder }
+    }
+
+    /// 非置顶记录：继续按日期分组。
+    private var unpinnedRecords: [ScanRecord] {
+        filteredRecords.filter { !$0.isPinned }
+    }
+
     /// 按时间自然分组（今天、昨天、本周、更早）；若按名称/格式排序则单一平铺。
     private var groupedSections: [HistoryDateSection] {
         guard selectedSort == .newest || selectedSort == .oldest else {
-            return [HistoryDateSection(id: "all", title: "", records: filteredRecords)]
+            return [HistoryDateSection(id: "all", title: "", records: unpinnedRecords)]
         }
 
         let calendar = Calendar.current
@@ -128,7 +140,7 @@ struct HistoryView: View {
         var buckets: [String: [ScanRecord]] = [:]
         var order: [String] = []
 
-        for record in filteredRecords {
+        for record in unpinnedRecords {
             let key: String
             if calendar.isDateInToday(record.createdAt) {
                 key = "today"
@@ -599,6 +611,26 @@ struct HistoryView: View {
         if case .deleted = toast { hideToast() }
     }
 
+    /// 置顶 / 取消置顶。置顶区在列表最上方，所以这里给一次成功触感当确认。
+    private func togglePin(_ record: ScanRecord) {
+        guard HistoryStore.togglePin(record, in: modelContext) else {
+            showToast(.message(L10n.Common.error), duration: 2.0)
+            return
+        }
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        withAnimation(motion(Theme.Motion.smooth)) { _ = record.isPinned }
+        showToast(.message(record.isPinned ? L10n.History.pin : L10n.History.unpin), duration: 1.4)
+    }
+
+    private func toggleFavorite(_ record: ScanRecord) {
+        guard HistoryStore.toggleFavorite(record, in: modelContext) else {
+            showToast(.message(L10n.Common.error), duration: 2.0)
+            return
+        }
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        showToast(.message(record.isFavorite ? L10n.History.favorite : L10n.History.unfavorite), duration: 1.4)
+    }
+
     private func copyRecord(_ record: ScanRecord) {
         // Wi-Fi 记录原文里带密码，走敏感剪贴板；其余内容保留普通复制。
         if record.contentType == .wifi {
@@ -749,7 +781,27 @@ struct HistoryView: View {
                 .listRowSeparator(.hidden)
                 .listRowBackground(Color.clear)
 
-            if sections.isEmpty {
+            // 已置顶：常用码永远在最上面，不跟着日期往下沉。
+            if !pinnedRecords.isEmpty {
+                Section {
+                    ForEach(pinnedRecords) { record in
+                        row(for: record)
+                    }
+                } header: {
+                    HStack(spacing: 5) {
+                        Image(systemName: "pin.fill")
+                            .font(.system(size: 11, weight: .semibold))
+                        Text(L10n.History.pinnedSection)
+                    }
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(Theme.Palette.primary)
+                    .textCase(nil)
+                    .padding(.leading, Theme.Spacing.xxs)
+                }
+                .listSectionSeparator(.hidden)
+            }
+
+            if sections.isEmpty && pinnedRecords.isEmpty {
                 filterEmptyState
                     .frame(minHeight: 260)
                     .listRowSeparator(.hidden)
@@ -807,6 +859,22 @@ struct HistoryView: View {
                 } label: {
                     Label(L10n.Common.delete, systemImage: "trash")
                 }
+
+                Button {
+                    toggleFavorite(record)
+                } label: {
+                    Label(record.isFavorite ? L10n.History.unfavorite : L10n.History.favorite,
+                          systemImage: record.isFavorite ? "star.slash" : "star")
+                }
+                .tint(Theme.Palette.warning)
+
+                Button {
+                    togglePin(record)
+                } label: {
+                    Label(record.isPinned ? L10n.History.unpin : L10n.History.pin,
+                          systemImage: record.isPinned ? "pin.slash" : "pin")
+                }
+                .tint(Theme.Palette.primaryFill)
             }
         }
         .swipeActions(edge: .leading, allowsFullSwipe: true) {
@@ -890,6 +958,18 @@ struct HistoryView: View {
                 source: sample.2
             )
             HistoryStore.save(record, in: modelContext, isPremium: true, createdAt: sample.3)
+        }
+        // `LEITORQR_SEED_PINNED=1`：把前两条置顶并收藏，验收置顶区与星标。
+        if DebugLaunchOptions.seedPinned {
+            let saved = (try? modelContext.fetch(FetchDescriptor<ScanRecord>(
+                sortBy: [SortDescriptor(\.createdAt, order: .reverse)]
+            ))) ?? []
+            for (index, record) in saved.prefix(2).enumerated() {
+                record.isPinned = true
+                record.pinOrder = index
+                record.isFavorite = true
+            }
+            try? modelContext.save()
         }
         #endif
     }
@@ -1135,6 +1215,7 @@ private extension HistoryCategoryFilter {
         case .website: return ScanContentType.url.tint
         case .wifi: return ScanContentType.wifi.tint
         case .hasNote: return Theme.Palette.warning
+        case .favorite: return Theme.Palette.warning
         }
     }
 }

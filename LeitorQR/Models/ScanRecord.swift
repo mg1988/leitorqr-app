@@ -20,6 +20,14 @@ final class ScanRecord {
     /// 走 `externalStorage`，别把几百 KB 塞进数据库行里。
     @Attribute(.externalStorage) var logoData: Data?
 
+    /// 置顶：常用码（Wi-Fi、名片、主页）钉在列表最上面的「已置顶」区。
+    /// 与 `isFavorite` 分开：收藏是「留着以后用」，置顶是「现在就要点得到」。
+    var isPinned: Bool = false
+    /// 收藏：加星标，可单独筛选。
+    var isFavorite: Bool = false
+    /// 置顶区里手动调整过的顺序；没调过的按置顶时间排在后面。
+    var pinOrder: Int = 0
+
     init(
         id: UUID = UUID(),
         rawValue: String,
@@ -30,7 +38,9 @@ final class ScanRecord {
         title: String? = nil,
         note: String? = nil,
         styleData: Data? = nil,
-        logoData: Data? = nil
+        logoData: Data? = nil,
+        isPinned: Bool = false,
+        isFavorite: Bool = false
     ) {
         self.id = id
         self.rawValue = rawValue
@@ -42,6 +52,8 @@ final class ScanRecord {
         self.note = note
         self.styleData = styleData
         self.logoData = logoData
+        self.isPinned = isPinned
+        self.isFavorite = isFavorite
     }
 
     convenience init(content: ScanContent, createdAt: Date = Date()) {

@@ -72,6 +72,11 @@ enum DebugLaunchOptions {
     }
 
     /// 插入一条示例历史，仅用于截图与验收。
+    /// `LEITORQR_SEED_PINNED=1` 把示例历史前两条置顶并收藏。
+    static var seedPinned: Bool {
+        ProcessInfo.processInfo.environment["LEITORQR_SEED_PINNED"] == "1"
+    }
+
     static var seedHistory: Bool {
         ProcessInfo.processInfo.environment["LEITORQR_SEED_HISTORY"] == "1"
     }

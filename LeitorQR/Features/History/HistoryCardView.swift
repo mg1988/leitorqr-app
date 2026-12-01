@@ -55,6 +55,14 @@ struct HistoryCardView: View {
                     }
 
                     Spacer()
+
+                    // 收藏星标：置顶区里的条目同样可能被收藏，两个标记可以同时出现。
+                    if record.isFavorite {
+                        Image(systemName: "star.fill")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(Theme.Palette.warning)
+                            .accessibilityLabel(L10n.History.favorite)
+                    }
                 }
 
                 // 第二行：内容摘要 (单行截断)

@@ -93,6 +93,35 @@ enum HistoryStore {
         _ = commit(in: context, operation: "update style")
     }
 
+    // MARK: - 置顶与收藏
+
+    /// 切换置顶。置顶时排到置顶区最前面（`pinOrder` 取当前最小值 -1）。
+    @discardableResult
+    static func togglePin(_ record: ScanRecord, in context: ModelContext) -> Bool {
+        if record.isPinned {
+            record.isPinned = false
+            record.pinOrder = 0
+        } else {
+            let minimum = fetchAll(in: context)
+                .filter(\.isPinned)
+                .map(\.pinOrder)
+                .min() ?? 0
+            record.isPinned = true
+            record.pinOrder = minimum - 1
+        }
+        return commit(in: context, operation: record.isPinned ? "pin" : "unpin")
+    }
+
+    @discardableResult
+    static func toggleFavorite(_ record: ScanRecord, in context: ModelContext) -> Bool {
+        record.isFavorite.toggle()
+        return commit(in: context, operation: "toggle favorite")
+    }
+
+    private static func fetchAll(in context: ModelContext) -> [ScanRecord] {
+        (try? context.fetch(FetchDescriptor<ScanRecord>())) ?? []
+    }
+
     /// 额度由展示层拦截，数据库层不做任何物理删除。
     static func trim(in context: ModelContext, isPremium: Bool) {
         // Intentionally left blank: soft retention, see file header.
