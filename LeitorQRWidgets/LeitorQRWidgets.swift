@@ -169,19 +169,22 @@ struct LockScreenCodeView: View {
     /// 圆形槽位放不下文字，用图标表达类型，加一圈进度表示「还有更多」。
     /// 圆形槽位约 60pt：放一张铺满的码缩略图刚好能扫，
     /// 没有置顶码时退回类型图标。
+    /// 圆形槽位约 60pt。有码时铺满整块（不加 AccessoryWidgetBackground，
+    /// 否则系统背景会盖在图片上），没有码时才显示图标。
     private var circular: some View {
-        ZStack {
-            AccessoryWidgetBackground()
+        Group {
             if let code = entry.code, let image = UIImage(data: code.imageData) {
                 Image(uiImage: image)
                     .interpolation(.none)
                     .resizable()
                     .scaledToFit()
-                    .padding(4)
                     .widgetAccentable(false)
             } else {
-                Image(systemName: symbol)
-                    .font(.system(size: 20, weight: .medium))
+                ZStack {
+                    AccessoryWidgetBackground()
+                    Image(systemName: symbol)
+                        .font(.system(size: 20, weight: .medium))
+                }
             }
         }
         .widgetURL(URL(string: "leitorqr://history"))
@@ -196,12 +199,15 @@ struct LockScreenCodeView: View {
             // 用户在 App 里置顶什么码就显示什么码：生成的 Wi-Fi、名片、网址都算。
             // 是否放锁屏由用户自己决定，不替他筛选。
             if let code = entry.code, let image = UIImage(data: code.imageData) {
+                // 锁屏组件默认按单色着色，二维码会被染成色块；关掉着色并给白底保证对比。
                 Image(uiImage: image)
                     .interpolation(.none)
                     .resizable()
                     .scaledToFit()
-                    .frame(width: 58, height: 58)
+                    .frame(width: 56, height: 56)
+                    .background(Color.white)
                     .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
+                    .widgetAccentable(false)
             }
 
             if let code = entry.code {
@@ -223,9 +229,6 @@ struct LockScreenCodeView: View {
                 VStack(alignment: .leading, spacing: 1) {
                     Text("widget.lock.empty.title")
                         .font(.system(size: 13, weight: .semibold))
-                    Text("widget.lock.empty.body")
-                        .font(.system(size: 11))
-                        .opacity(0.75)
                 }
             }
 
@@ -437,12 +440,12 @@ struct QuickCodeWidgetView: View {
                     .scaledToFit()
                     .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
             }
-            // Wi-Fi 这类敏感码只显示名字，内容留在 App 里。
-            Text(code.title)
-                .font(.system(size: 10, weight: .medium))
-                .lineLimit(1)
-                .opacity(0.75)
-                .opacity(showsTitle ? 1 : 0)
+            if showsTitle {
+                Text(code.title)
+                    .font(.system(size: 10, weight: .medium))
+                    .lineLimit(1)
+                    .opacity(0.75)
+            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .widgetURL(URL(string: "leitorqr://history"))

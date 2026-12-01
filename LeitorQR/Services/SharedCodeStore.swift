@@ -101,9 +101,10 @@ enum SharedCodeStore {
         }
         let entries: [Entry] = drafts.enumerated().compactMap { index, draft in
             guard let image = draft.image else { return nil }
-            // 桌面大组件一屏放 4 张，每张约 120pt；480px 足够任何 @3x 屏。
-            let scaled = image.scaledDown(to: 480)
-            guard let data = scaled.pngData() else { return nil }
+            // 按**像素**缩到 480：`scaledDown` 比较的是点（size），
+            // 一张 scale=3、444pt 的图实际是 1332px，会被当成「已经够小」而原样返回，
+            // 组件进程里渲染这么大的图容易失败。
+            guard let data = Self.pngData(image, maxPixelSide: 480) else { return nil }
             return Entry(
                 id: draft.id,
                 title: draft.title,
@@ -115,6 +116,7 @@ enum SharedCodeStore {
             )
         }
 
+
         do {
             let data = try JSONEncoder().encode(entries)
             try data.write(to: fileURL, options: .atomic)
@@ -125,6 +127,26 @@ enum SharedCodeStore {
             // 快照写失败不该影响主 App：小组件显示占位，功能照常。
             Self.logger.error("write failed: \(error.localizedDescription, privacy: .public)")
         }
+    }
+
+    /// 把图缩到指定**像素**边长后编码成 PNG。
+    nonisolated static func pngData(_ image: UIImage, maxPixelSide: CGFloat) -> Data? {
+        let pixelWidth = image.size.width * image.scale
+        let pixelHeight = image.size.height * image.scale
+        let longest = max(pixelWidth, pixelHeight)
+        guard longest > maxPixelSide else { return image.pngData() }
+
+        let ratio = maxPixelSide / longest
+        let target = CGSize(width: pixelWidth * ratio, height: pixelHeight * ratio)
+        let format = UIGraphicsImageRendererFormat.default()
+        format.scale = 1
+        format.opaque = true
+        let resized = UIGraphicsImageRenderer(size: target, format: format).image { ctx in
+            UIColor.white.setFill()
+            ctx.fill(CGRect(origin: .zero, size: target))
+            image.draw(in: CGRect(origin: .zero, size: target))
+        }
+        return resized.pngData()
     }
 
     /// 没有历史样式可重画时（比如扫来的条码），现场渲染一张默认样式的码。
