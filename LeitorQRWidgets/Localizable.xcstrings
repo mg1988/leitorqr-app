@@ -1868,181 +1868,181 @@
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mostra um código fixado no ecrã bloqueado, alternando entre eles."
+            "value": "Mostra um código fixado no ecrã bloqueado. Outro telefone pode lê-lo."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Shows a pinned code on the lock screen, cycling through them."
+            "value": "Shows a pinned code on the lock screen. Another phone can scan it."
           }
         },
         "en-GB": {
           "stringUnit": {
             "state": "translated",
-            "value": "Shows a pinned code on the lock screen, cycling through them."
+            "value": "Shows a pinned code on the lock screen. Another phone can scan it."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Muestra un código fijado en la pantalla bloqueada, alternando entre ellos."
+            "value": "Muestra un código fijado en la pantalla bloqueada. Otro teléfono puede escanearlo."
           }
         },
         "es-419": {
           "stringUnit": {
             "state": "translated",
-            "value": "Muestra un código fijado en la pantalla bloqueada, alternando entre ellos."
+            "value": "Muestra un código fijado en la pantalla bloqueada. Otro teléfono puede escanearlo."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Affiche un code épinglé sur l’écran verrouillé, en alternance."
+            "value": "Affiche un code épinglé sur l’écran verrouillé. Un autre téléphone peut le scanner."
           }
         },
         "fr-CA": {
           "stringUnit": {
             "state": "translated",
-            "value": "Affiche un code épinglé sur l’écran verrouillé, en alternance."
+            "value": "Affiche un code épinglé sur l’écran verrouillé. Un autre téléphone peut le scanner."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Zeigt einen angehefteten Code auf dem Sperrbildschirm, abwechselnd."
+            "value": "Zeigt einen angehefteten Code auf dem Sperrbildschirm. Ein anderes Telefon kann ihn scannen."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mostra un codice fissato nella schermata di blocco, alternandoli."
+            "value": "Mostra un codice fissato nella schermata di blocco. Un altro telefono può scansionarlo."
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mostra um código fixado no ecrã bloqueado, alternando entre eles."
+            "value": "Mostra um código fixado no ecrã bloqueado. Outro telefone pode lê-lo."
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Shows a pinned code on the lock screen, cycling through them."
+            "value": "Shows a pinned code on the lock screen. Another phone can scan it."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Shows a pinned code on the lock screen, cycling through them."
+            "value": "Shows a pinned code on the lock screen. Another phone can scan it."
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Shows a pinned code on the lock screen, cycling through them."
+            "value": "Shows a pinned code on the lock screen. Another phone can scan it."
           }
         },
         "da": {
           "stringUnit": {
             "state": "translated",
-            "value": "Shows a pinned code on the lock screen, cycling through them."
+            "value": "Shows a pinned code on the lock screen. Another phone can scan it."
           }
         },
         "nb": {
           "stringUnit": {
             "state": "translated",
-            "value": "Shows a pinned code on the lock screen, cycling through them."
+            "value": "Shows a pinned code on the lock screen. Another phone can scan it."
           }
         },
         "fi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Shows a pinned code on the lock screen, cycling through them."
+            "value": "Shows a pinned code on the lock screen. Another phone can scan it."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Shows a pinned code on the lock screen, cycling through them."
+            "value": "Shows a pinned code on the lock screen. Another phone can scan it."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Shows a pinned code on the lock screen, cycling through them."
+            "value": "Shows a pinned code on the lock screen. Another phone can scan it."
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Shows a pinned code on the lock screen, cycling through them."
+            "value": "Shows a pinned code on the lock screen. Another phone can scan it."
           }
         },
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "Shows a pinned code on the lock screen, cycling through them."
+            "value": "Shows a pinned code on the lock screen. Another phone can scan it."
           }
         },
         "he": {
           "stringUnit": {
             "state": "translated",
-            "value": "Shows a pinned code on the lock screen, cycling through them."
+            "value": "Shows a pinned code on the lock screen. Another phone can scan it."
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Shows a pinned code on the lock screen, cycling through them."
+            "value": "Shows a pinned code on the lock screen. Another phone can scan it."
           }
         },
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "Shows a pinned code on the lock screen, cycling through them."
+            "value": "Shows a pinned code on the lock screen. Another phone can scan it."
           }
         },
         "ms": {
           "stringUnit": {
             "state": "translated",
-            "value": "Shows a pinned code on the lock screen, cycling through them."
+            "value": "Shows a pinned code on the lock screen. Another phone can scan it."
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Shows a pinned code on the lock screen, cycling through them."
+            "value": "Shows a pinned code on the lock screen. Another phone can scan it."
           }
         },
         "th": {
           "stringUnit": {
             "state": "translated",
-            "value": "Shows a pinned code on the lock screen, cycling through them."
+            "value": "Shows a pinned code on the lock screen. Another phone can scan it."
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "잠금 화면에 고정된 코드를 번갈아 표시합니다."
+            "value": "잠금 화면에 고정된 코드를 표시합니다. 다른 휴대폰으로 스캔할 수 있습니다."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "ロック画面にピン留めしたコードを順番に表示します。"
+            "value": "ロック画面にピン留めしたコードを表示します。別のスマホで読み取れます。"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "在锁屏显示置顶的码，并轮换展示。"
+            "value": "在锁屏显示置顶的码，另一台手机可直接扫描。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "在鎖屏顯示置頂的碼，並輪換展示。"
+            "value": "在鎖屏顯示置頂的碼，另一台手機可直接掃描。"
           }
         }
       }
@@ -2054,181 +2054,181 @@
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Código fixado"
+            "value": "Código no ecrã bloqueado"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pinned Code"
+            "value": "Lock Screen Code"
           }
         },
         "en-GB": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pinned Code"
+            "value": "Lock Screen Code"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Código fijado"
+            "value": "Código en pantalla bloqueada"
           }
         },
         "es-419": {
           "stringUnit": {
             "state": "translated",
-            "value": "Código fijado"
+            "value": "Código en pantalla bloqueada"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Code épinglé"
+            "value": "Code écran verrouillé"
           }
         },
         "fr-CA": {
           "stringUnit": {
             "state": "translated",
-            "value": "Code épinglé"
+            "value": "Code écran verrouillé"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Angehefteter Code"
+            "value": "Code auf dem Sperrbildschirm"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Codice fissato"
+            "value": "Codice schermata di blocco"
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "Código fixado"
+            "value": "Código no ecrã bloqueado"
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pinned Code"
+            "value": "Lock Screen Code"
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pinned Code"
+            "value": "Lock Screen Code"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pinned Code"
+            "value": "Lock Screen Code"
           }
         },
         "da": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pinned Code"
+            "value": "Lock Screen Code"
           }
         },
         "nb": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pinned Code"
+            "value": "Lock Screen Code"
           }
         },
         "fi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pinned Code"
+            "value": "Lock Screen Code"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pinned Code"
+            "value": "Lock Screen Code"
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pinned Code"
+            "value": "Lock Screen Code"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pinned Code"
+            "value": "Lock Screen Code"
           }
         },
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pinned Code"
+            "value": "Lock Screen Code"
           }
         },
         "he": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pinned Code"
+            "value": "Lock Screen Code"
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pinned Code"
+            "value": "Lock Screen Code"
           }
         },
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pinned Code"
+            "value": "Lock Screen Code"
           }
         },
         "ms": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pinned Code"
+            "value": "Lock Screen Code"
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pinned Code"
+            "value": "Lock Screen Code"
           }
         },
         "th": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pinned Code"
+            "value": "Lock Screen Code"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "고정된 코드"
+            "value": "잠금 화면 코드"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "ピン留めコード"
+            "value": "ロック画面コード"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "置顶的码"
+            "value": "锁屏码"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "置頂的碼"
+            "value": "鎖屏碼"
           }
         }
       }
@@ -2798,181 +2798,181 @@
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mostra os códigos fixados sem abrir a app."
+            "value": "Mostra os códigos fixados no ecrã inicial."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Shows your pinned codes without opening the app."
+            "value": "Shows your pinned codes on the home screen."
           }
         },
         "en-GB": {
           "stringUnit": {
             "state": "translated",
-            "value": "Shows your pinned codes without opening the app."
+            "value": "Shows your pinned codes on the home screen."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Muestra tus códigos fijados sin abrir la app."
+            "value": "Muestra tus códigos fijados en la pantalla de inicio."
           }
         },
         "es-419": {
           "stringUnit": {
             "state": "translated",
-            "value": "Muestra tus códigos fijados sin abrir la app."
+            "value": "Muestra tus códigos fijados en la pantalla de inicio."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Affiche vos codes épinglés sans ouvrir l’app."
+            "value": "Affiche vos codes épinglés sur l’écran d’accueil."
           }
         },
         "fr-CA": {
           "stringUnit": {
             "state": "translated",
-            "value": "Affiche vos codes épinglés sans ouvrir l’app."
+            "value": "Affiche vos codes épinglés sur l’écran d’accueil."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Zeigt angeheftete Codes, ohne die App zu öffnen."
+            "value": "Zeigt angeheftete Codes auf dem Home-Bildschirm."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mostra i codici fissati senza aprire l’app."
+            "value": "Mostra i codici fissati nella schermata iniziale."
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mostra os códigos fixados sem abrir a app."
+            "value": "Mostra os códigos fixados no ecrã inicial."
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Shows your pinned codes without opening the app."
+            "value": "Shows your pinned codes on the home screen."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Shows your pinned codes without opening the app."
+            "value": "Shows your pinned codes on the home screen."
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Shows your pinned codes without opening the app."
+            "value": "Shows your pinned codes on the home screen."
           }
         },
         "da": {
           "stringUnit": {
             "state": "translated",
-            "value": "Shows your pinned codes without opening the app."
+            "value": "Shows your pinned codes on the home screen."
           }
         },
         "nb": {
           "stringUnit": {
             "state": "translated",
-            "value": "Shows your pinned codes without opening the app."
+            "value": "Shows your pinned codes on the home screen."
           }
         },
         "fi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Shows your pinned codes without opening the app."
+            "value": "Shows your pinned codes on the home screen."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Shows your pinned codes without opening the app."
+            "value": "Shows your pinned codes on the home screen."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Shows your pinned codes without opening the app."
+            "value": "Shows your pinned codes on the home screen."
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Shows your pinned codes without opening the app."
+            "value": "Shows your pinned codes on the home screen."
           }
         },
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "Shows your pinned codes without opening the app."
+            "value": "Shows your pinned codes on the home screen."
           }
         },
         "he": {
           "stringUnit": {
             "state": "translated",
-            "value": "Shows your pinned codes without opening the app."
+            "value": "Shows your pinned codes on the home screen."
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Shows your pinned codes without opening the app."
+            "value": "Shows your pinned codes on the home screen."
           }
         },
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "Shows your pinned codes without opening the app."
+            "value": "Shows your pinned codes on the home screen."
           }
         },
         "ms": {
           "stringUnit": {
             "state": "translated",
-            "value": "Shows your pinned codes without opening the app."
+            "value": "Shows your pinned codes on the home screen."
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Shows your pinned codes without opening the app."
+            "value": "Shows your pinned codes on the home screen."
           }
         },
         "th": {
           "stringUnit": {
             "state": "translated",
-            "value": "Shows your pinned codes without opening the app."
+            "value": "Shows your pinned codes on the home screen."
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "앱을 열지 않고 고정된 코드를 표시합니다."
+            "value": "홈 화면에 고정된 코드를 표시합니다."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "アプリを開かずにピン留めしたコードを表示します。"
+            "value": "ホーム画面にピン留めしたコードを表示します。"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "无需打开 App 即可查看置顶的码。"
+            "value": "在桌面展示置顶的码。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "無需開啟 App 即可查看置頂的碼。"
+            "value": "在桌面展示置頂的碼。"
           }
         }
       }
@@ -2984,181 +2984,181 @@
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Códigos fixados"
+            "value": "Códigos no ecrã inicial"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pinned Codes"
+            "value": "Home Screen Codes"
           }
         },
         "en-GB": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pinned Codes"
+            "value": "Home Screen Codes"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Códigos fijados"
+            "value": "Códigos en pantalla de inicio"
           }
         },
         "es-419": {
           "stringUnit": {
             "state": "translated",
-            "value": "Códigos fijados"
+            "value": "Códigos en pantalla de inicio"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Codes épinglés"
+            "value": "Codes écran d’accueil"
           }
         },
         "fr-CA": {
           "stringUnit": {
             "state": "translated",
-            "value": "Codes épinglés"
+            "value": "Codes écran d’accueil"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Angeheftete Codes"
+            "value": "Codes auf dem Home-Bildschirm"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Codici fissati"
+            "value": "Codici schermata iniziale"
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "Códigos fixados"
+            "value": "Códigos no ecrã inicial"
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pinned Codes"
+            "value": "Home Screen Codes"
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pinned Codes"
+            "value": "Home Screen Codes"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pinned Codes"
+            "value": "Home Screen Codes"
           }
         },
         "da": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pinned Codes"
+            "value": "Home Screen Codes"
           }
         },
         "nb": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pinned Codes"
+            "value": "Home Screen Codes"
           }
         },
         "fi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pinned Codes"
+            "value": "Home Screen Codes"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pinned Codes"
+            "value": "Home Screen Codes"
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pinned Codes"
+            "value": "Home Screen Codes"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pinned Codes"
+            "value": "Home Screen Codes"
           }
         },
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pinned Codes"
+            "value": "Home Screen Codes"
           }
         },
         "he": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pinned Codes"
+            "value": "Home Screen Codes"
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pinned Codes"
+            "value": "Home Screen Codes"
           }
         },
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pinned Codes"
+            "value": "Home Screen Codes"
           }
         },
         "ms": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pinned Codes"
+            "value": "Home Screen Codes"
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pinned Codes"
+            "value": "Home Screen Codes"
           }
         },
         "th": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pinned Codes"
+            "value": "Home Screen Codes"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "고정된 코드"
+            "value": "홈 화면 코드"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "ピン留めしたコード"
+            "value": "ホーム画面コード"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "置顶的码"
+            "value": "桌面码"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "置頂的碼"
+            "value": "桌面碼"
           }
         }
       }

@@ -100,7 +100,7 @@ struct LockScreenCodeWidget: Widget {
         }
         .configurationDisplayName("widget.lock.displayName")
         .description("widget.lock.description")
-        .supportedFamilies([.accessoryCircular, .accessoryRectangular, .accessoryInline])
+        .supportedFamilies([.accessoryCircular, .accessoryRectangular])
     }
 }
 
@@ -159,8 +159,6 @@ struct LockScreenCodeView: View {
         switch family {
         case .accessoryCircular:
             circular
-        case .accessoryInline:
-            inline
         default:
             rectangular
         }
@@ -185,17 +183,6 @@ struct LockScreenCodeView: View {
                 Image(systemName: symbol)
                     .font(.system(size: 20, weight: .medium))
             }
-        }
-        .widgetURL(URL(string: "leitorqr://history"))
-    }
-
-    // MARK: 内联
-
-    private var inline: some View {
-        Label {
-            Text(entry.code?.title ?? String(localized: "widget.lock.empty.inline"))
-        } icon: {
-            Image(systemName: symbol)
         }
         .widgetURL(URL(string: "leitorqr://history"))
     }
