@@ -28,27 +28,30 @@ CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 
 # 每个语言一套：原始截图后缀（pt-BR 用裸文件名）+ 文案。
 # 文案规则：标题写「能替我干什么」，不写功能名；副标题要具体到能在脑子里出画面。
+# 顺序规则：**第一张必须是扫码页**——这是 App 的本职，缺了它后面排得再讲究都白搭。
 LOCALES = {
     "pt-BR": {
         "raw_suffix": "",
         "shots": [
-            ("01_criar", "s_studio", "Códigos com<br>a sua cara", "Cores, pontos, olhos, logo e modelos."),
-            ("02_codigo_barras", "s_barcode", "Lê QR e<br>código de barras", "EAN-13, Code 128, Code 39 e mais."),
-            ("03_risco", "s_risk", "Confere o link<br>antes de abrir", "Avisa domínio falso, sem HTTPS, golpe."),
-            ("04_historico", "s_history", "Nunca perca<br>um código", "Histórico no aparelho, com busca e filtros."),
-            ("05_privacidade", "s_privacy", "Sem conta.<br>Sem anúncio.", "Nenhum dado sai do aparelho."),
-            ("06_preco", "s_price", "Pague uma vez.<br>Use sempre.", "Sem assinatura, sem cobrança mensal."),
+            ("01_escanear", "s_scan_frame", "Aponte<br>e pronto", "Lê na hora, sem precisar fotografar."),
+            ("02_criar", "s_studio", "Códigos com<br>a sua cara", "Cores, pontos, olhos, logo e modelos."),
+            ("03_codigo_barras", "s_barcode", "Lê QR e<br>código de barras", "EAN-13, Code 128, Code 39 e mais."),
+            ("04_risco", "s_risk", "Confere o link<br>antes de abrir", "Avisa domínio falso, sem HTTPS, golpe."),
+            ("05_historico", "s_history", "Nunca perca<br>um código", "Histórico no aparelho, com busca e filtros."),
+            ("06_privacidade", "s_privacy", "Sem conta.<br>Sem anúncio.", "Nenhum dado sai do aparelho."),
+            ("07_preco", "s_price", "Pague uma vez.<br>Use sempre.", "Sem assinatura, sem cobrança mensal."),
         ],
     },
     "en": {
         "raw_suffix": "_en",
         "shots": [
-            ("01_criar", "s_studio", "Codes that<br>look like you", "Colors, dots, eyes, logo and templates."),
-            ("02_codigo_barras", "s_barcode", "Reads QR<br>and barcodes", "EAN-13, Code 128, Code 39 and more."),
-            ("03_risco", "s_risk", "Check the link<br>before you open", "Flags fake domains, no HTTPS, scam words."),
-            ("04_historico", "s_history", "Never lose<br>a code again", "On-device history with search and filters."),
-            ("05_privacidade", "s_privacy", "No account.<br>No ads.", "Nothing ever leaves your phone."),
-            ("06_preco", "s_price", "Pay once.<br>Use forever.", "No subscription, no monthly bill."),
+            ("01_escanear", "s_scan_frame", "Point. Scan.<br>Done.", "Reads instantly, no shutter needed."),
+            ("02_criar", "s_studio", "Codes that<br>look like you", "Colors, dots, eyes, logo and templates."),
+            ("03_codigo_barras", "s_barcode", "Reads QR<br>and barcodes", "EAN-13, Code 128, Code 39 and more."),
+            ("04_risco", "s_risk", "Check the link<br>before you open", "Flags fake domains, no HTTPS, scam words."),
+            ("05_historico", "s_history", "Never lose<br>a code again", "On-device history with search and filters."),
+            ("06_privacidade", "s_privacy", "No account.<br>No ads.", "Nothing ever leaves your phone."),
+            ("07_preco", "s_price", "Pay once.<br>Use forever.", "No subscription, no monthly bill."),
         ],
     },
 }
