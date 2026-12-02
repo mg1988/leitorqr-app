@@ -14,6 +14,10 @@ struct CameraPreviewView: UIViewRepresentable {
     var onPinch: ((UIGestureRecognizer.State, CGFloat) -> Void)?
     /// 视图创建后回传自身，供服务做坐标换算。
     var onAttach: ((CameraPreviewUIView) -> Void)?
+    /// 顶部控件条底边（窗口坐标）。这条线以上的点击不当作「对焦」：
+    /// 那里是手电/连续扫描/相册三枚玻璃钮的地盘。即使按钮命中区漏掉了一次触摸
+    /// （贴边、连点抖动），也不该让用户看到「按了开关，相机却动了」。
+    var controlsBottom: CGFloat = 0
 
     func makeUIView(context: Context) -> CameraPreviewUIView {
         let view = CameraPreviewUIView()
@@ -21,6 +25,7 @@ struct CameraPreviewView: UIViewRepresentable {
         view.previewLayer.videoGravity = .resizeAspectFill
         view.onTap = onTap
         view.onPinch = onPinch
+        view.controlsBottom = controlsBottom
         onAttach?(view)
         return view
     }
@@ -31,6 +36,7 @@ struct CameraPreviewView: UIViewRepresentable {
         }
         uiView.onTap = onTap
         uiView.onPinch = onPinch
+        uiView.controlsBottom = controlsBottom
     }
 }
 
@@ -38,6 +44,7 @@ final class CameraPreviewUIView: UIView {
 
     var onTap: ((CGPoint, CGPoint) -> Void)?
     var onPinch: ((UIGestureRecognizer.State, CGFloat) -> Void)?
+    var controlsBottom: CGFloat = 0
 
     override class var layerClass: AnyClass { AVCaptureVideoPreviewLayer.self }
 
@@ -71,6 +78,10 @@ final class CameraPreviewUIView: UIView {
     }
 
     @objc private func handleTap(_ recognizer: UITapGestureRecognizer) {
+        // 顶部控件条那一条不算对焦区（见 `controlsBottom`）。
+        if controlsBottom > 0, recognizer.location(in: nil).y < controlsBottom {
+            return
+        }
         let point = recognizer.location(in: self)
         // 预览层是 aspectFill，必须用系统换算而不是简单按比例。
         let devicePoint = previewLayer.captureDevicePointConverted(fromLayerPoint: point)

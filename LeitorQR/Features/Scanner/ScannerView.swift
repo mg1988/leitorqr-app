@@ -65,6 +65,9 @@ struct ScannerView: View {
     @State private var lockRect: CGRect?
     /// 取景框占位在窗口坐标里的位置，四角图层据此绘制。
     @State private var reticleFrame: CGRect = .zero
+    /// 顶部控件条（手电 / 连续扫描 / 相册）的底边，窗口坐标。
+    /// 传给相机预览层，让这条线以上的点击不触发对焦——见 `CameraPreviewView.controlsBottom`。
+    @State private var controlsBottom: CGFloat = 0
     @State private var detectTask: Task<Void, Never>?
     /// 仅 Debug：`LEITORQR_SIMULATE_SCAN` 只注入一次。
     @State private var didSimulateScan = false
@@ -162,6 +165,9 @@ struct ScannerView: View {
             }
             .onPreferenceChange(ReticleFrameKey.self) { frame in
                 reticleFrame = frame
+            }
+            .onPreferenceChange(ControlsBottomKey.self) { bottom in
+                controlsBottom = bottom
             }
             .onAppear {
                 model.onDetected = handleDetected
@@ -347,7 +353,8 @@ struct ScannerView: View {
                         },
                         onAttach: { view in
                             model.camera.previewView = view
-                        }
+                        },
+                        controlsBottom: controlsBottom
                     )
                 }
 
@@ -393,11 +400,23 @@ struct ScannerView: View {
             }
 
             VStack(spacing: 0) {
-                topBar
-                if isBatchMode {
-                    batchStatusBar
-                        .padding(.top, 10)
-                        .transition(.move(edge: .top).combined(with: .opacity))
+                // 顶部控件条单独包一层，只为测量它的底边（窗口坐标），
+                // 交给相机预览层判断「这一下是点按钮还是点画面对焦」。
+                VStack(spacing: 0) {
+                    topBar
+                    if isBatchMode {
+                        batchStatusBar
+                            .padding(.top, 10)
+                            .transition(.move(edge: .top).combined(with: .opacity))
+                    }
+                }
+                .background {
+                    GeometryReader { proxy in
+                        Color.clear.preference(
+                            key: ControlsBottomKey.self,
+                            value: proxy.frame(in: .global).maxY
+                        )
+                    }
                 }
                 Spacer(minLength: Theme.Spacing.m)
                 lensArea
@@ -660,6 +679,9 @@ struct ScannerView: View {
             )
         }
         .transition(.opacity)
+        // 这层只是「正在处理」的提示，没有可点的东西。不关掉命中会把整屏按钮
+        // 一起吃掉——连续扫描时每次识别都会短暂出现，用户的感觉就是「按钮不灵」。
+        .allowsHitTesting(false)
     }
 
     // MARK: - 行为
@@ -905,6 +927,14 @@ private struct ReticleFrameKey: PreferenceKey {
     static func reduce(value: inout CGRect, nextValue: () -> CGRect) {
         let next = nextValue()
         if next != .zero { value = next }
+    }
+}
+
+/// 顶部控件条底边（窗口坐标）。相机预览层用它在命中判断上让开按钮那一带。
+private struct ControlsBottomKey: PreferenceKey {
+    static let defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = max(value, nextValue())
     }
 }
 

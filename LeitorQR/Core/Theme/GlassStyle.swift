@@ -155,7 +155,10 @@ struct GlassCircleButton: View {
                     .symbolRenderingMode(.hierarchical)
                     .foregroundStyle(isOn == true ? onColor : .white)
                     .frame(width: size, height: size)
-                    .contentShape(Circle())
+                    // 命中区必须是**整块方形**，不能用内切圆：圆形只覆盖中间 ~78% 的面积，
+                    // 贴着玻璃边缘按（视觉上仍是按钮）会直接穿透到背后的相机预览，
+                    // 触发「点一下没切换、相机却对焦了」。扫码页顶栏的连续扫描开关踩过。
+                    .contentShape(Rectangle())
 
                 // 开启态只用一圈细边提示，不再叠 blur 光晕——之前那层
                 // `Circle().fill(...).blur(radius:8)` 让按钮视觉直径大了近一圈。
