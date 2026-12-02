@@ -28,8 +28,9 @@ struct BatchScanReviewSheet: View {
                 if entries.isEmpty {
                     emptyState
                 } else {
-                    recordsList
-                    bottomActionBar
+                    // 操作栏用结果页那套 `safeAreaBar`：列表从按钮下面滚过去时
+                    // 由系统自己做 scroll edge 柔化，不用再垫一整条材质底。
+                    recordsList.modifier(BottomActionBar { bottomActionBar })
                 }
             }
             .background(Theme.Palette.background.ignoresSafeArea())
@@ -54,7 +55,8 @@ struct BatchScanReviewSheet: View {
             .overlay(alignment: .bottom) {
                 if let toastMessage {
                     FeedbackToast(systemImage: "checkmark.circle.fill", message: toastMessage)
-                        .padding(.bottom, Theme.Spacing.l)
+                        // 操作栏现在钉在安全区里，浮条要让开它，否则会压在胶囊按钮上。
+                        .padding(.bottom, Theme.Spacing.l + 56)
                         .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
             }
@@ -139,7 +141,9 @@ struct BatchScanReviewSheet: View {
             } label: {
                 Image(systemName: "doc.on.doc")
                     .font(.system(size: 14))
-                    .foregroundStyle(Theme.Palette.primary)
+                    // 次要动作用灰、把蓝色留给「+1」和底部主按钮：
+                    // 每行都挂一个蓝图标，整张列表会显得比实际更吵。
+                    .foregroundStyle(Theme.Palette.textSecondary)
                     .frame(width: 30, height: 28)
                     .contentShape(Rectangle())
             }
@@ -182,9 +186,11 @@ struct BatchScanReviewSheet: View {
                 Button {
                     decrement(entry)
                 } label: {
-                    Image(systemName: "minus")
-                        .font(.system(size: 11, weight: .bold))
-                        .frame(width: 24, height: 28)
+                    // 圆环图标而不是裸 `−` 字形：11pt 的加减号压在这一行里
+                    // 更像正文里的符号，看不出是可点的控件。
+                    Image(systemName: "minus.circle")
+                        .font(.system(size: 18, weight: .regular))
+                        .frame(width: 30, height: 32)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -192,7 +198,7 @@ struct BatchScanReviewSheet: View {
                 .accessibilityLabel(Text(verbatim: "-1"))
 
                 Text("\u{00D7}\(entry.count)")
-                    .font(.system(size: 13, weight: .bold, design: .rounded))
+                    .font(.system(size: 14, weight: .semibold, design: .rounded))
                     .foregroundStyle(Theme.Palette.textPrimary)
                     .lineLimit(1)
                     .fixedSize()
@@ -202,9 +208,9 @@ struct BatchScanReviewSheet: View {
             Button {
                 increment(entry)
             } label: {
-                Image(systemName: "plus")
-                    .font(.system(size: 11, weight: .bold))
-                    .frame(width: 24, height: 28)
+                Image(systemName: "plus.circle")
+                    .font(.system(size: 18, weight: .regular))
+                    .frame(width: 30, height: 32)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -238,54 +244,57 @@ struct BatchScanReviewSheet: View {
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
     }
 
+    /// 底部操作栏。和结果页共用同一套语言：一枚不染色的玻璃胶囊 + 一枚 `.glassProminent` 主按钮。
+    ///
+    /// 原来这两枚是手拼的：`surface` 填充 + 1pt 描边 + 14pt 圆角，右边直接一块
+    /// `primaryFill` 实心方角块。圆角矩形和全 App 的胶囊语言对不上，蓝块又比
+    /// 结果页的主按钮更"平"，所以整条栏一眼就是 demo。
+    /// 现在次按钮走 `GlassCapsuleStyle`、主按钮走 `MainActionStyle`（`.glassProminent`），
+    /// `Menu` 的 label 也吃这套样式（实测能渲染出胶囊），所以导出的交互不用改。
     private var bottomActionBar: some View {
-        HStack(spacing: Theme.Spacing.m) {
-            Button {
-                copyAll()
-            } label: {
-                HStack(spacing: 6) {
-                    Image(systemName: "doc.on.doc.fill")
-                    Text(L10n.BatchScan.copyAll)
-                }
-                .font(.body.weight(.medium))
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 12)
-                .background(Theme.Palette.surface, in: RoundedRectangle(cornerRadius: 14))
-                .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Theme.Palette.border, lineWidth: 1))
-            }
-            .buttonStyle(.plain)
-
-            Menu {
+        GlassGroup(spacing: Theme.Spacing.s) {
+            HStack(spacing: Theme.Spacing.s) {
                 Button {
-                    exportBatch(as: .csv)
+                    copyAll()
                 } label: {
-                    Label(L10n.History.exportCSV, systemImage: "tablecells")
+                    HStack(spacing: 6) {
+                        Image(systemName: "doc.on.doc")
+                        Text(L10n.BatchScan.copyAll)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.75)
+                    }
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(Theme.Palette.primary)
+                    .frame(maxWidth: .infinity)
+                    .contentShape(Capsule())
                 }
+                .modifier(GlassCapsuleStyle())
+                .accessibilityLabel(L10n.BatchScan.copyAll)
 
-                Button {
-                    exportBatch(as: .txt)
+                Menu {
+                    Button { exportBatch(as: .csv) } label: {
+                        Label(L10n.History.exportCSV, systemImage: "tablecells")
+                    }
+                    Button { exportBatch(as: .txt) } label: {
+                        Label(L10n.History.exportTXT, systemImage: "doc.plaintext")
+                    }
                 } label: {
-                    Label(L10n.History.exportTXT, systemImage: "doc.plaintext")
+                    HStack(spacing: 8) {
+                        Image(systemName: "square.and.arrow.up")
+                        Text(L10n.BatchScan.export)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.75)
+                    }
+                    .font(.body.weight(.semibold))
+                    .frame(maxWidth: .infinity)
+                    .contentShape(Capsule())
                 }
-            } label: {
-                HStack(spacing: 6) {
-                    Image(systemName: "square.and.arrow.up.fill")
-                    Text(L10n.BatchScan.export)
-                }
-                .font(.body.weight(.semibold))
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
-                .foregroundStyle(.white)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 12)
-                .background(Theme.Palette.primaryFill, in: RoundedRectangle(cornerRadius: 14))
+                .modifier(MainActionStyle())
+                .accessibilityLabel(L10n.BatchScan.export)
             }
         }
         .padding(.horizontal, Theme.Spacing.pageMargin)
         .padding(.vertical, Theme.Spacing.s)
-        .background(.ultraThinMaterial)
     }
 
     private func copyText(_ text: String) {

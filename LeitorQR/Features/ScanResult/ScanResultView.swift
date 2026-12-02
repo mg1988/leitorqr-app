@@ -1296,58 +1296,9 @@ private extension View {
 
 // MARK: - 操作栏样式
 
-/// 主按钮：iOS 26 用系统 `.glassProminent`（品牌蓝液态玻璃，原生按压形变）；高风险或低版本用实心 / 描边胶囊。
-private struct MainActionStyle: ViewModifier {
-    let isCaution: Bool
-
-    func body(content: Content) -> some View {
-        if #available(iOS 26.0, *), !isCaution {
-            content
-                .buttonStyle(.glassProminent)
-                .buttonBorderShape(.capsule)
-                .controlSize(.large)
-                .tint(Theme.Palette.primaryFill)
-                // `.glassProminent` 在深色模式会把前景压成次级灰，显式白色。
-                .foregroundStyle(.white)
-        } else {
-            content.buttonStyle(PrimaryButtonStyle(isCaution: isCaution))
-        }
-    }
-}
-
-/// 钉在底部的操作栏。iOS 26 用系统 `safeAreaBar`：滚动内容经过时自带原生的 scroll edge 柔化，
-/// 不需要自己垫渐变；iOS 17–25 用 `safeAreaInset` + 系统材质底。
-private struct BottomActionBar<Bar: View>: ViewModifier {
-    @ViewBuilder var bar: () -> Bar
-
-    func body(content: Content) -> some View {
-        if #available(iOS 26.0, *) {
-            content.safeAreaBar(edge: .bottom, spacing: 0) { bar() }
-        } else {
-            content.safeAreaInset(edge: .bottom, spacing: 0) {
-                bar().background(.bar)
-            }
-        }
-    }
-}
-
-/// 圆形玻璃按钮：iOS 26 用系统 `.glass` 按钮样式 + 圆形边框（原生液态玻璃、原生按压形变）；
-/// 低版本退回材质圆钮。`.controlSize(.large)` 让圆钮约 54pt，和主按钮等高。
-private struct GlassCircleStyle: ViewModifier {
-    func body(content: Content) -> some View {
-        if #available(iOS 26.0, *) {
-            content
-                .buttonStyle(.glass)
-                .buttonBorderShape(.circle)
-                .controlSize(.large)
-        } else {
-            content
-                .padding(12)
-                .buttonStyle(PressableButtonStyle(scale: 0.9))
-                .glassSurface(.circle, interactive: true)
-        }
-    }
-}
+// 操作栏的三个样式（MainActionStyle / BottomActionBar / GlassCircleStyle）
+// 已提到 `Core/Theme/GlassStyle.swift`：批次清单页也要用同一套，
+// 留在功能文件里当 private 只能让另一处再手拼一遍色块。
 
 /// 结果页的图标次要操作：圆形凹陷底 + 图标 + 小字。复制成功时图标原地替换成对勾并染成薄荷绿。
 struct ResultActionIcon: View {

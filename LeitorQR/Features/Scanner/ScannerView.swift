@@ -192,7 +192,7 @@ struct ScannerView: View {
                         BatchScanEntry(content: ScanContent(rawValue: "Cupão LOJA3", barcodeFormat: .qrCode), count: 3),
                         BatchScanEntry(content: ScanContent(rawValue: "geral@loja.pt", barcodeFormat: .qrCode)),
                         BatchScanEntry(content: ScanContent(rawValue: "7891234567895", barcodeFormat: .ean13)),
-                        BatchScanEntry(content: ScanContent(rawValue: "geo:38.7223,-9.1393", barcodeFormat: .qrCode)),
+                        BatchScanEntry(content: ScanContent(rawValue: "geo:38.72,-9.14", barcodeFormat: .qrCode)),
                         BatchScanEntry(content: ScanContent(rawValue: "5901234123457", barcodeFormat: .ean13))
                     ]
                     showBatchReview = true

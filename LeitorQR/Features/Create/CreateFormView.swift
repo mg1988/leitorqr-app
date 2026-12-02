@@ -2211,18 +2211,7 @@ private struct FormActionBar<Bar: View>: ViewModifier {
     }
 }
 
-private struct GlassCapsuleStyle: ViewModifier {
-    func body(content: Content) -> some View {
-        if #available(iOS 26.0, *) {
-            content
-                .buttonStyle(.glass)
-                .buttonBorderShape(.capsule)
-                .controlSize(.large)
-        } else {
-            content.buttonStyle(SecondaryButtonStyle())
-        }
-    }
-}
+// `GlassCapsuleStyle` 已提到 `Core/Theme/GlassStyle.swift`（批次清单页也要用同一个）。
 
 private struct SmallGlassCapsuleStyle: ViewModifier {
     func body(content: Content) -> some View {

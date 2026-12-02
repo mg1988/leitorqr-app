@@ -215,6 +215,79 @@ struct GlassPrimaryButton: View {
     }
 }
 
+// MARK: - 操作栏（结果页 / 批次页共用）
+
+/// 主按钮：iOS 26 用系统 `.glassProminent`（品牌蓝液态玻璃，原生按压形变）；高风险或低版本用实心 / 描边胶囊。
+struct MainActionStyle: ViewModifier {
+    var isCaution: Bool = false
+
+    func body(content: Content) -> some View {
+        if #available(iOS 26.0, *), !isCaution {
+            content
+                .buttonStyle(.glassProminent)
+                .buttonBorderShape(.capsule)
+                .controlSize(.large)
+                .tint(Theme.Palette.primaryFill)
+                // `.glassProminent` 在深色模式会把前景压成次级灰，显式白色。
+                .foregroundStyle(.white)
+        } else {
+            content.buttonStyle(PrimaryButtonStyle(isCaution: isCaution))
+        }
+    }
+}
+
+/// 与主按钮并排的次按钮：同样是胶囊，但**不染色**——只有一层玻璃。
+///
+/// 以前批次页把次按钮画成「surface 填充 + 1pt 描边 + 14pt 圆角」，主按钮画成实心色块，
+/// 整条栏和 App 其它地方（结果页操作栏）不是一个语言，看着像原型。
+/// 低版本退回 `SecondaryButtonStyle`（同样是胶囊，只是实心底 + 描边）。
+struct GlassCapsuleStyle: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(iOS 26.0, *) {
+            content
+                .buttonStyle(.glass)
+                .buttonBorderShape(.capsule)
+                .controlSize(.large)
+        } else {
+            content.buttonStyle(SecondaryButtonStyle())
+        }
+    }
+}
+
+/// 圆形玻璃按钮：iOS 26 用系统 `.glass` 按钮样式 + 圆形边框（原生液态玻璃、原生按压形变）；
+/// 低版本退回材质圆钮。`.controlSize(.large)` 让圆钮约 54pt，和主按钮等高。
+struct GlassCircleStyle: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(iOS 26.0, *) {
+            content
+                .buttonStyle(.glass)
+                .buttonBorderShape(.circle)
+                .controlSize(.large)
+        } else {
+            content
+                .padding(12)
+                .buttonStyle(PressableButtonStyle(scale: 0.9))
+                .glassSurface(.circle, interactive: true)
+        }
+    }
+}
+
+/// 钉在底部的操作栏。iOS 26 用系统 `safeAreaBar`：滚动内容经过时自带原生的 scroll edge 柔化，
+/// 不需要自己垫渐变；iOS 17–25 用 `safeAreaInset` + 系统材质底。
+struct BottomActionBar<Bar: View>: ViewModifier {
+    @ViewBuilder var bar: () -> Bar
+
+    func body(content: Content) -> some View {
+        if #available(iOS 26.0, *) {
+            content.safeAreaBar(edge: .bottom, spacing: 0) { bar() }
+        } else {
+            content.safeAreaInset(edge: .bottom, spacing: 0) {
+                bar().background(.bar)
+            }
+        }
+    }
+}
+
 // MARK: - 玻璃控件容器
 
 /// 把同一视觉区域内的玻璃控件聚合到 `GlassEffectContainer`。
