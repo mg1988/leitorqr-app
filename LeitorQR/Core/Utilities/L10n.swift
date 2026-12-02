@@ -592,7 +592,8 @@ enum L10n {
         static var unpin: String { LanguageManager.localized("history.unpin", comment: "Desafixar") }
         static var favorite: String { LanguageManager.localized("history.favorite", comment: "Favoritar") }
         static var unfavorite: String { LanguageManager.localized("history.unfavorite", comment: "Desfavoritar") }
-        static var pinnedHint: String { LanguageManager.localized("history.pinned.hint", comment: "Dica: deslizar para fixar") }
+        static var pinnedHint: String { LanguageManager.localized("history.pinned.hint", comment: "Dica: códigos fixados aparecem nos widgets") }
+        static var pinnedToast: String { LanguageManager.localized("history.pinned.toast", comment: "Toast ao fixar: aparece nos widgets") }
         static var filterHasNote: String { LanguageManager.localized("history.filter.hasNote", comment: "Com nota") }
 
         // 排序与多维筛选

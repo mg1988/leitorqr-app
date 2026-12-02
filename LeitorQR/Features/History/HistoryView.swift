@@ -621,7 +621,7 @@ struct HistoryView: View {
         }
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
         withAnimation(motion(Theme.Motion.smooth)) { _ = record.isPinned }
-        showToast(.message(record.isPinned ? L10n.History.pin : L10n.History.unpin), duration: 1.4)
+        showToast(.message(record.isPinned ? L10n.History.pinnedToast : L10n.History.unpin), duration: 2.2)
         refreshSharedCodes()
     }
 
@@ -800,15 +800,23 @@ struct HistoryView: View {
                         row(for: record)
                     }
                 } header: {
-                    HStack(spacing: 5) {
-                        Image(systemName: "pin.fill")
-                            .font(.system(size: 11, weight: .semibold))
-                        Text(L10n.History.pinnedSection)
+                    VStack(alignment: .leading, spacing: 2) {
+                        HStack(spacing: 5) {
+                            Image(systemName: "pin.fill")
+                                .font(.system(size: 11, weight: .semibold))
+                            Text(L10n.History.pinnedSection)
+                        }
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(Theme.Palette.primary)
+
+                        // 说明置顶和小组件的关系，否则「置顶」看起来只是个列表排序操作。
+                        Text(L10n.History.pinnedHint)
+                            .font(Theme.Typography.caption)
+                            .foregroundStyle(Theme.Palette.textSecondary)
                     }
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(Theme.Palette.primary)
                     .textCase(nil)
                     .padding(.leading, Theme.Spacing.xxs)
+                    .padding(.bottom, Theme.Spacing.xxs)
                 }
                 .listSectionSeparator(.hidden)
             }

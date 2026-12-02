@@ -50953,187 +50953,187 @@
       }
     },
     "history.pinned.hint": {
-      "comment": "Dica da secção fixados",
+      "comment": "Dica: códigos fixados aparecem nos widgets",
       "extractionState": "manual",
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "Swipe right to pin codes you use often."
+            "value": "تظهر أيضًا في أدوات الشاشة الرئيسية وشاشة القفل."
           }
         },
         "da": {
           "stringUnit": {
             "state": "translated",
-            "value": "Swipe right to pin codes you use often."
+            "value": "Vises også som widgets på hjemme- og låseskærmen."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nach rechts wischen, um häufig genutzte Codes anzuheften."
+            "value": "Erscheint auch als Widget auf dem Home- und Sperrbildschirm."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Swipe right to pin codes you use often."
+            "value": "These codes also appear on the Home Screen and Lock Screen widgets."
           }
         },
         "en-GB": {
           "stringUnit": {
             "state": "translated",
-            "value": "Swipe right to pin codes you use often."
+            "value": "These codes also appear on the Home Screen and Lock Screen widgets."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Desliza a la derecha para fijar los códigos que más usas."
+            "value": "Estos códigos también aparecen en los widgets de la pantalla de inicio y de bloqueo."
           }
         },
         "es-419": {
           "stringUnit": {
             "state": "translated",
-            "value": "Desliza a la derecha para fijar los códigos que más usas."
+            "value": "Estos códigos también aparecen en los widgets de la pantalla de inicio y de bloqueo."
           }
         },
         "fi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Swipe right to pin codes you use often."
+            "value": "Nämä koodit näkyvät myös aloitus- ja lukitusnäytön widgeteissä."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Glissez vers la droite pour épingler vos codes fréquents."
+            "value": "Ces codes apparaissent aussi dans les widgets de l’écran d’accueil et de l’écran verrouillé."
           }
         },
         "fr-CA": {
           "stringUnit": {
             "state": "translated",
-            "value": "Glissez vers la droite pour épingler vos codes fréquents."
+            "value": "Ces codes apparaissent aussi dans les widgets de l’écran d’accueil et de l’écran verrouillé."
           }
         },
         "he": {
           "stringUnit": {
             "state": "translated",
-            "value": "Swipe right to pin codes you use often."
+            "value": "הקודים האלה מופיעים גם בוידג'טים של מסך הבית ומסך הנעילה."
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Swipe right to pin codes you use often."
+            "value": "ये कोड होम स्क्रीन और लॉक स्क्रीन विजेट पर भी दिखते हैं।"
           }
         },
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "Swipe right to pin codes you use often."
+            "value": "Kode ini juga muncul di widget Layar Utama dan Layar Kunci."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Scorri a destra per fissare i codici usati spesso."
+            "value": "Questi codici compaiono anche nei widget della schermata iniziale e di blocco."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "よく使うコードは右にスワイプでピン留めできます。"
+            "value": "これらのコードはホーム画面とロック画面のウィジェットにも表示されます。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "자주 쓰는 코드는 오른쪽으로 밀어 고정하세요."
+            "value": "이 코드는 홈 화면과 잠금 화면 위젯에도 표시됩니다."
           }
         },
         "ms": {
           "stringUnit": {
             "state": "translated",
-            "value": "Swipe right to pin codes you use often."
+            "value": "Kod ini turut dipaparkan pada widget Skrin Utama dan Skrin Kunci."
           }
         },
         "nb": {
           "stringUnit": {
             "state": "translated",
-            "value": "Swipe right to pin codes you use often."
+            "value": "Disse kodene vises også i widgeter på hjemskjermen og låseskjermen."
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Swipe right to pin codes you use often."
+            "value": "Deze codes verschijnen ook in widgets op het beginscherm en vergrendelscherm."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Swipe right to pin codes you use often."
+            "value": "Te kody pojawiają się też w widżetach na ekranie początkowym i ekranie blokady."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Deslize para a direita para fixar códigos usados com frequência."
+            "value": "Estes códigos também aparecem nos widgets do ecrã inicial e bloqueado."
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "Deslize para a direita para fixar códigos usados com frequência."
+            "value": "Estes códigos também aparecem nos widgets do ecrã inicial e bloqueado."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Swipe right to pin codes you use often."
+            "value": "Эти коды также отображаются в виджетах на главном экране и экране блокировки."
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Swipe right to pin codes you use often."
+            "value": "De här koderna visas även i widgetar på hemskärmen och låsskärmen."
           }
         },
         "th": {
           "stringUnit": {
             "state": "translated",
-            "value": "Swipe right to pin codes you use often."
+            "value": "รหัสเหล่านี้จะแสดงบนวิดเจ็ตหน้าจอโฮมและหน้าจอล็อกด้วย"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Swipe right to pin codes you use often."
+            "value": "Bu kodlar ayrıca Ana Ekran ve Kilit Ekranı widget'larında görünür."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Swipe right to pin codes you use often."
+            "value": "Ці коди також з’являються у віджетах на початковому екрані та екрані блокування."
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Swipe right to pin codes you use often."
+            "value": "Các mã này cũng xuất hiện trên tiện ích Màn hình chính và Màn hình khóa."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "向右滑动即可置顶常用码。"
+            "value": "这些码也会显示在桌面和锁屏小组件上。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "向右滑動即可置頂常用碼。"
+            "value": "這些碼也會顯示在桌面與鎖屏小工具上。"
           }
         }
       }
@@ -51320,6 +51320,192 @@
           "stringUnit": {
             "state": "translated",
             "value": "已置頂"
+          }
+        }
+      }
+    },
+    "history.pinned.toast": {
+      "comment": "Toast ao fixar: aparece nos widgets",
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تم التثبيت · يظهر في الأدوات"
+          }
+        },
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fastgjort · vises i widgets"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Angeheftet · erscheint in Widgets"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pinned · shows on widgets"
+          }
+        },
+        "en-GB": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pinned · shows on widgets"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fijado · aparece en los widgets"
+          }
+        },
+        "es-419": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fijado · aparece en los widgets"
+          }
+        },
+        "fi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kiinnitetty · näkyy widgeteissä"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Épinglé · apparaît dans les widgets"
+          }
+        },
+        "fr-CA": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Épinglé · apparaît dans les widgets"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "נעוץ · מופיע בוידג'טים"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "पिन किया गया · विजेट पर दिखता है"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Disematkan · muncul di widget"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fissato · appare nei widget"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ピン留めしました · ウィジェットに表示"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "고정됨 · 위젯에 표시"
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Disematkan · dipaparkan pada widget"
+          }
+        },
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Festet · vises i widgeter"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vastgezet · verschijnt in widgets"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Przypięto · pojawia się w widżetach"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fixado · aparece nos widgets"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fixado · aparece nos widgets"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Закреплено · видно в виджетах"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fäst · visas i widgetar"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ปักหมุดแล้ว · แสดงบนวิดเจ็ต"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sabitlendi · widget'larda görünür"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Закріплено · видно у віджетах"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Đã ghim · hiện trên tiện ích"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已置顶 · 会显示在小组件上"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已置頂 · 會顯示在小工具上"
           }
         }
       }
