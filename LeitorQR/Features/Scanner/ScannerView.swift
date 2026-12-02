@@ -177,6 +177,13 @@ struct ScannerView: View {
                 // `LEITORQR_BATCH_MODE=1`：验收连续扫描时不用先手动点顶部的开关；
                 // `=0` 强制关掉（开关是 @AppStorage，上一轮拍的批次图会留 true）。
                 if let forced = DebugLaunchOptions.batchMode { isBatchMode = forced }
+                // `LEITORQR_BATCH_MODE_DELAY=6`：模拟「运行中才去点开关」，写入路径与真实点击一致。
+                if let delay = DebugLaunchOptions.batchModeDelay {
+                    Task { @MainActor in
+                        try? await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
+                        isBatchMode = true
+                    }
+                }
                 // `LEITORQR_OPEN_BATCH_REVIEW=1`：直接开批次页，验收清单与底部操作。
                 if DebugLaunchOptions.openBatchReview, batchItems.isEmpty {
                     isBatchMode = true
@@ -203,6 +210,7 @@ struct ScannerView: View {
                 simulateScanIfNeeded()
             }
             .onChange(of: isBatchMode) { _, enabled in
+                // 开关状态 → 相机服务的唯一写入口。开关本身只管翻状态，不直接调服务。
                 model.camera.setContinuousMode(enabled)
             }
             .onDisappear {
@@ -488,9 +496,11 @@ struct ScannerView: View {
                     isOn: isBatchMode,
                     onColor: Theme.Palette.scanLock
                 ) {
+                    // 这里只翻状态。同步给相机服务交给 `onChange(of: isBatchMode)`
+                    // ——闭包里再读一次 `isBatchMode` 有可能拿到旧的自包含值，
+                    // 把服务侧的连续模式又写回 false（开关看着开着、扫码照样弹结果页）。
                     withAnimation(Theme.Motion.snappy) {
                         isBatchMode.toggle()
-                        model.camera.setContinuousMode(isBatchMode)
                     }
                 }
                 .sensoryFeedback(.selection, trigger: isBatchMode)
@@ -713,27 +723,10 @@ struct ScannerView: View {
         let fromCamera = contents.first?.source == .camera
         let target = fromCamera ? lockTarget(from: model.camera.lastDetectionRect) : nil
 
-        if isBatchMode && fromCamera {
-            // 连续扫描模式：记入批次、触发轻微绿闪脉冲，保持相机取景不中断。
-            // 落库已在上面 `saveToHistory` 完成——批次只是「扫过哪些」的视图，
-            // 不能只存在内存里，否则离开这一页就全丢了。
-            var mergedResults: [(entry: BatchScanEntry, repeated: Bool)] = []
-            for content in contents {
-                mergedResults.append(mergeIntoBatch(content))
-            }
-            detectTask?.cancel()
-            withAnimation(Theme.Motion.resolve(Theme.Motion.snappy, reduceMotion: reduceMotion)) {
-                lockRect = reduceMotion ? nil : target
-                showSuccess = true
-            }
-            if let first = mergedResults.first {
-                showBatchToast(first.entry, repeated: first.repeated)
-            }
-            detectTask = Task { @MainActor in
-                try? await Task.sleep(nanoseconds: 280_000_000)
-                guard !Task.isCancelled else { return }
-                releaseLock()
-            }
+        // 连续扫描的真相在相机服务上，而不是视图里的 `@AppStorage`：
+        // 视图那份可能被闭包捕获成旧值（开关已经点亮，判断却还是关着）。
+        if model.camera.isContinuousMode && fromCamera {
+            absorbIntoBatch(contents, target: target)
             return
         }
 
@@ -746,6 +739,13 @@ struct ScannerView: View {
         detectTask = Task { @MainActor in
             try? await Task.sleep(nanoseconds: successHoldNanoseconds)
             guard !Task.isCancelled else { return }
+
+            // 这 0.5 秒的锁定期里用户把连续扫描打开了：这批码应该进批次，
+            // 不能再拿一个结果面板把人从取景里拽出来。
+            if model.camera.isContinuousMode && fromCamera {
+                absorbIntoBatch(contents, target: target)
+                return
+            }
 
             switch decision {
             case .showResults:
@@ -771,6 +771,34 @@ struct ScannerView: View {
                 releaseLock()
                 openURL(url)
             }
+        }
+    }
+
+    /// 连续扫描模式下的完整反馈：记入批次、顶部浮条确认、短锁定后回到取景。
+    ///
+    /// 落库已在 `handleDetected` 开头 `saveToHistory` 做过——批次只是「这一轮扫过哪些」
+    /// 的视图，不能只存在内存里，否则离开这一页就全丢了。
+    ///
+    /// 单次模式那条路也会在锁定期结束后复用它：用户在那 0.5 秒里打开连续扫描，
+    /// 这一帧应当进批次，而不是再弹一个结果面板。
+    private func absorbIntoBatch(_ contents: [ScanContent], target: CGRect?) {
+        detectTask?.cancel()
+        var mergedResults: [(entry: BatchScanEntry, repeated: Bool)] = []
+        for content in contents {
+            mergedResults.append(mergeIntoBatch(content))
+        }
+        withAnimation(Theme.Motion.resolve(Theme.Motion.snappy, reduceMotion: reduceMotion)) {
+            lockRect = reduceMotion ? nil : target
+            showSuccess = true
+        }
+        if let first = mergedResults.first {
+            showBatchToast(first.entry, repeated: first.repeated)
+        }
+        detectTask = Task { @MainActor in
+            // 连续模式下锁定态只闪一下：取景不能被压住，否则下一个码就对不上了。
+            try? await Task.sleep(nanoseconds: 280_000_000)
+            guard !Task.isCancelled else { return }
+            releaseLock()
         }
     }
 
@@ -887,7 +915,9 @@ struct ScannerView: View {
             return ScanContent(rawValue: payload, barcodeFormat: format, source: .camera)
         }
         Task { @MainActor in
-            try? await Task.sleep(nanoseconds: 1_200_000_000)
+            try? await Task.sleep(
+                nanoseconds: UInt64(DebugLaunchOptions.simulatedScanDelay * 1_000_000_000)
+            )
             model.simulateDetects(contents)
             // `LEITORQR_BATCH_REVIEW_AFTER_SCAN=1`：注入结束后自动打开批次页，
             // 验收「真实扫描 → 合并 → 清点」整条链路。

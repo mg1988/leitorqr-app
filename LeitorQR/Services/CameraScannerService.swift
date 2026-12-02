@@ -31,6 +31,10 @@ final class CameraScannerService: NSObject, ObservableObject {
     /// 最近一次命中的码在**窗口坐标**里的外接矩形；多码时是并集。
     /// 在 `onDetect` 之前写入，取景框据此做「四角收拢贴合到码」的锁定动画。
     @Published private(set) var lastDetectionRect: CGRect?
+    /// 连续（批量）扫描是否开启。**这是批量分流的唯一真相**：
+    /// 视图侧的 `@AppStorage` 只负责持久化和按钮外观，判断「这一帧该不该进批次」
+    /// 一律读这里——避免 SwiftUI 闭包捕获到旧值导致「开关看着是开的、扫码却弹结果页」。
+    @Published private(set) var isContinuousMode = false
 
     /// 命中一个或多个码时回调（主线程）。一帧里的多个码一次性返回，
     /// 由结果页用选择列表展示，不再只取第一个。
@@ -46,16 +50,21 @@ final class CameraScannerService: NSObject, ObservableObject {
     private var isConfigured = false
     private var isActive = false
     private var isPaused = false
-    private var isContinuousMode = false
+    /// 元数据线程侧的连续模式副本（`metadataOutput` 在 metadataQueue 上读它）。
+    /// 对外的那份 `isContinuousMode` 在主线程更新，两者由 `setContinuousMode` 一处同写。
+    private var isContinuousModeOnQueue = false
     private var lastPayload: String?
     private var lastPayloadDate = Date.distantPast
 
     /// 设置是否启用连续扫描模式。切回单次模式时要解除暂停态，
     /// 否则上一次单次扫描留下的 `isPaused` 会让连续模式扫不动。
     func setContinuousMode(_ continuous: Bool) {
+        // 先同步到主线程那份对外状态：调用方（视图）拿到的值必须立刻是新的，
+        // 否则紧跟其后的 `handleDetected` 还会按旧值分流。
+        publish { $0.isContinuousMode = continuous }
         metadataQueue.async { [weak self] in
             guard let self else { return }
-            self.isContinuousMode = continuous
+            self.isContinuousModeOnQueue = continuous
             if !continuous {
                 self.isPaused = false
                 self.lastPayloadDate = Date.distantPast
@@ -510,7 +519,7 @@ extension CameraScannerService: AVCaptureMetadataOutputObjectsDelegate {
         guard Self.shouldAccept(
             contents: contents,
             now: now,
-            continuous: isContinuousMode,
+            continuous: isContinuousModeOnQueue,
             lastPayload: lastPayload,
             lastPayloadDate: lastPayloadDate
         ) else { return }
@@ -518,7 +527,7 @@ extension CameraScannerService: AVCaptureMetadataOutputObjectsDelegate {
         lastPayload = contents.last?.rawValue
         lastPayloadDate = now
 
-        if !isContinuousMode {
+        if !isContinuousModeOnQueue {
             isPaused = true
         }
 

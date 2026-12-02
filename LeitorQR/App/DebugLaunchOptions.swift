@@ -214,6 +214,15 @@ enum DebugLaunchOptions {
         ProcessInfo.processInfo.environment["LEITORQR_SIMULATE_SCAN"]
     }
 
+    /// `LEITORQR_SIMULATE_SCAN_DELAY=8` 把注入推后（秒，默认 1.2）。
+    /// 用来复现「启动之后再开关连续扫描、然后才扫码」的真实时序：
+    /// 注入若发生在 onAppear 立刻，就永远测不到「开关是在运行中才被打开的」这条路。
+    static var simulatedScanDelay: Double {
+        guard let raw = ProcessInfo.processInfo.environment["LEITORQR_SIMULATE_SCAN_DELAY"],
+              let value = Double(raw), value >= 0 else { return 1.2 }
+        return value
+    }
+
     /// `LEITORQR_BATCH_MODE=1` 打开 / `=0` 关闭「连续扫描」开关，验收批次浮条与批次页。
     ///
     /// 用三态而不是 Bool：这个开关是 `@AppStorage`，会跨启动留存。
@@ -225,6 +234,17 @@ enum DebugLaunchOptions {
         case "0": return false
         default: return nil
         }
+    }
+
+    /// `LEITORQR_BATCH_MODE_DELAY=6` 在页面出现 6 秒后**从 App 内部**打开连续扫描，
+    /// 复现「先扫了一会儿、中途才去开开关」的时序。
+    ///
+    /// 为什么要这个而不是从外面 `defaults write`：跨进程写 cfprefsd 不会热同步进来，
+    /// 运行中的进程读到的还是旧值（试过，界面都不变），根本测不到这条路。
+    static var batchModeDelay: Double? {
+        guard let raw = ProcessInfo.processInfo.environment["LEITORQR_BATCH_MODE_DELAY"],
+              let value = Double(raw), value >= 0 else { return nil }
+        return value
     }
 
     /// `LEITORQR_OPEN_BATCH_REVIEW=1` 用几条示例直接打开批次页，验收清单与底部操作。
