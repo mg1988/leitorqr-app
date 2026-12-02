@@ -35,7 +35,7 @@ LOCALES = {
         "shots": [
             ("01_escanear", "s_scan_frame", "Aponte<br>e pronto", "Lê na hora, sem precisar fotografar."),
             ("02_criar", "s_studio", "Códigos com<br>a sua cara", "Cores, pontos, olhos, logo e modelos."),
-            ("03_codigo_barras", "s_barcode", "Lê QR e<br>código de barras", "EAN-13, Code 128, Code 39 e mais."),
+            ("03_codigo_barras", "s_barcode_scan", "Lê QR e<br>código de barras", "EAN-13, Code 128, Code 39 e mais."),
             ("04_lote", "s_lote", "Muitos códigos,<br>uma só lista", "Leitura contínua, conta repetidos e exporta."),
             ("05_risco", "s_risk", "Confere o link<br>antes de abrir", "Avisa domínio falso, sem HTTPS, golpe."),
             ("06_historico", "s_history", "Nunca perca<br>um código", "Histórico no aparelho, com busca e filtros."),
@@ -48,7 +48,7 @@ LOCALES = {
         "shots": [
             ("01_escanear", "s_scan_frame", "Point. Scan.<br>Done.", "Reads instantly, no shutter needed."),
             ("02_criar", "s_studio", "Codes that<br>look like you", "Colors, dots, eyes, logo and templates."),
-            ("03_codigo_barras", "s_barcode", "Reads QR<br>and barcodes", "EAN-13, Code 128, Code 39 and more."),
+            ("03_codigo_barras", "s_barcode_scan", "Reads QR<br>and barcodes", "EAN-13, Code 128, Code 39 and more."),
             ("04_lote", "s_lote", "Many codes,<br>one list", "Continuous scan, repeat counts and export."),
             ("05_risco", "s_risk", "Check the link<br>before you open", "Flags fake domains, no HTTPS, scam words."),
             ("06_historico", "s_history", "Never lose<br>a code again", "On-device history with search and filters."),

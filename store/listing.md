@@ -207,7 +207,7 @@ Terms of Use: https://mg1988.github.io/leitorqr-privacy/#terms
 | - | ------------------------- | -------------------- | --------------------------------------- | ------------------------ |
 | 1 | `01_escanear.png`         | Aponte e pronto      | Lê na hora, sem precisar fotografar.    | **扫码页**（取景框 + 手电/相册 + 自动识别） |
 | 2 | `02_criar.png`            | Códigos com a sua cara | Cores, pontos, olhos, logo e modelos.   | 创建设计页（网址码 + 8 款样式）        |
-| 3 | `03_codigo_barras.png`    | Lê QR e código de barras | EAN-13, Code 128, Code 39 e mais.     | 商品条码扫描结果（EAN-13 + 号码 + 复制） |
+| 3 | `03_codigo_barras.png`    | Lê QR e código de barras | EAN-13, Code 128, Code 39 e mais.     | **扫码页对着商品条码**（取景框里的 EAN-13 价签） |
 | 4 | `04_lote.png`             | Muitos códigos, uma só lista | Leitura contínua, conta repetidos e exporta. | **连续扫描批次页**（8 条混合类型，含 `×3` 合并行 + 复制全部/导出） |
 | 5 | `05_risco.png`            | Confere o link antes de abrir | Avisa domínio falso, sem HTTPS, golpe. | 风险判定页                  |
 | 6 | `06_historico.png`        | Nunca perca um código | Histórico no aparelho, com busca e filtros. | 历史页（统计 + 今天/昨天分组）      |
@@ -220,7 +220,7 @@ Terms of Use: https://mg1988.github.io/leitorqr-privacy/#terms
 | - | ---------------------- | ------------------------- | ---------------------------------------- | ------- |
 | 1 | `01_escanear.png`      | Point. Scan. Done.        | Reads instantly, no shutter needed.      | 扫码页     |
 | 2 | `02_criar.png`         | Codes that look like you  | Colors, dots, eyes, logo and templates.  | 创建设计页   |
-| 3 | `03_codigo_barras.png` | Reads QR and barcodes     | EAN-13, Code 128, Code 39 and more.      | 条码扫描结果  |
+| 3 | `03_codigo_barras.png` | Reads QR and barcodes     | EAN-13, Code 128, Code 39 and more.      | 扫码页对着商品条码 |
 | 4 | `04_lote.png`          | Many codes, one list      | Continuous scan, repeat counts and export. | 连续扫描批次页 |
 | 5 | `05_risco.png`         | Check the link before you open | Flags fake domains, no HTTPS, scam words. | 风险判定页   |
 | 6 | `06_historico.png`     | Never lose a code again   | On-device history with search and filters. | 历史页     |
@@ -239,6 +239,18 @@ Terms of Use: https://mg1988.github.io/leitorqr-privacy/#terms
 - **只有取景框里的「摄像头画面」是 `scripts/compose_scan_frame.py` 贴上去的**（模拟器无摄像头）；
 - 贴进去的码是用 App 自己的 Core Image 渲染器生成的真码，**贴完仍可用 Vision 解出 `https://cafe-central.pt`**，所以用户拿手机对着商店图能扫开；
 - `LEITORQR_FAKE_TORCH=1` 让手电按钮出现在左上——真机有闪光灯时本来就在，模拟器没有设备才不显示，这不是无中生有。
+
+**第 3 张（条码）同样走这条链路**（2026-12-02 第五轮）。原来那张是条码的**结果页**——白底、一个号码、下半屏全是空白，看不出「能扫条码」这件事；现在换成同一张扫码页对着**一张 EAN-13 价签**，一眼就是「相机在读商品条码」。
+
+```bash
+python3 scripts/compose_scan_frame.py --barcode .build/shots/s_scan$SUF.png .build/shots/s_barcode_scan$SUF.png
+```
+
+边界与首图一致，另外多一条：
+
+- 条码位图来自 `LEITORQR_DUMP_BARCODES=1` 导出的 `ean13.png`，是 **App 自己的渲染器**画的，不是外部生成；
+- 贴完 `swift scripts/decode_barcode.swift` 仍解出 `5901234123457`；
+- **价签下方那行数字（`5 901234 123457`）是 `compose` 脚本用 Helvetica 画的**，只为让它看起来像一张真实价签（真实 EAN-13 标签都有这行）；条码本身没有被改动，解码结果不受影响。
 
 ### 卖点排序（2026-12-02 第三轮重做，第五轮补「批量」）
 
@@ -304,11 +316,8 @@ LANG=pt-BR; SUF=""          # 英文版：LANG=en; SUF="_en"
 # 自动跳第 2 步靠 AUTOSAVE_HISTORY（onAppear 里判断 styleSheet || autosaveHistory）。
 ./scripts/shot.sh s_studio$SUF  --env LEITORQR_LANGUAGE=$LANG --tab create --env LEITORQR_CREATE_TYPE=website --env "LEITORQR_PREFILL_GENERATOR=https://cafe-central.pt" --env "LEITORQR_STYLE_PRESET=circle|true|1B2A4A|F7F3EA" --env LEITORQR_AUTOSAVE_HISTORY=1 --env LEITORQR_FORCE_PREMIUM=1
 
-# 03 条码：SIMULATE_FORMAT 让结果页标出 EAN-13（默认注入一律是 qrCode）。
-# 号码 7891234567895 是校验位正确、能真解的 EAN-13。
-# BATCH_MODE=0 是必需项：连续扫描开关存在 @AppStorage 里，拍过 04 之后它会留 true，
-# 那样这次模拟扫码会并进批次、结果页根本不弹（踩过）。四张扫码类图都带它。
-./scripts/shot.sh s_barcode$SUF --env LEITORQR_LANGUAGE=$LANG --env LEITORQR_BATCH_MODE=0 --env LEITORQR_FAKE_CAMERA=1 --env LEITORQR_FORCE_SCANNER_UI=1 --env LEITORQR_SHEET_LARGE=1 --env LEITORQR_FORCE_PREMIUM=1 --env LEITORQR_SIMULATE_FORMAT=ean13 --env "LEITORQR_SIMULATE_SCAN=7891234567895"
+# 03 条码：**不单独截**，直接用 01 那张扫码页，把取景框里的码换成一张 EAN-13 价签
+# （见文件末尾的 --barcode 合成）。所以这里没有 shot 命令。
 
 # 04 批量：OPEN_BATCH_REVIEW 用 ScannerView 里那段 DEBUG 种子直接开批次页
 # （模拟器扫不出八个码）。种子内容要短——每行右侧还有「+/复制」、合并行还有「− ×N」，
@@ -325,11 +334,20 @@ xcrun simctl uninstall $D com.mg.localicard   # 历史种子只在库为空时�
 ./scripts/shot.sh s_price$SUF   --env LEITORQR_LANGUAGE=$LANG --tab settings --env LEITORQR_HIDE_PRICE=1
 
 # 扫码页合成取景框里的码（界面 1:1 不动，只贴摄像头画面）。
-# 先出一张真码：模块数 × 整数倍 + 两侧 4 模块静区，按 17 倍得 561px。
+# 本机默认的 python3 没有 Pillow，合成这两步要用装了 Pillow 的解释器。
+PY=/Users/genweimi/.workbuddy/binaries/python/envs/whisper_env/bin/python
+
+# 01 二维码：先出一张真码（模块数 × 整数倍 + 两侧 4 模块静区，按 17 倍得 561px）
 swift scripts/gen_single_qr.swift "https://cafe-central.pt" /tmp/scan_qr.png 17
-python3 scripts/compose_scan_frame.py .build/shots/s_scan.png    .build/shots/s_scan_frame.png
-python3 scripts/compose_scan_frame.py .build/shots/s_scan_en.png .build/shots/s_scan_frame_en.png
+$PY scripts/compose_scan_frame.py .build/shots/s_scan.png    .build/shots/s_scan_frame.png
+$PY scripts/compose_scan_frame.py .build/shots/s_scan_en.png .build/shots/s_scan_frame_en.png
 swift scripts/decode_barcode.swift .build/shots/s_scan_frame.png     # 必须仍能解出内容
+
+# 03 条码：同两张底图，改成贴一张 EAN-13 价签。
+# 条码位图来自 LEITORQR_DUMP_BARCODES=1 导出的 .build/barcodes/ean13.png（App 自己的渲染器）。
+$PY scripts/compose_scan_frame.py --barcode .build/shots/s_scan.png    .build/shots/s_barcode_scan.png
+$PY scripts/compose_scan_frame.py --barcode .build/shots/s_scan_en.png .build/shots/s_barcode_scan_en.png
+swift scripts/decode_barcode.swift .build/shots/s_barcode_scan.png   # 必须仍解出 5901234123457
 
 # 排版（两个语言一起出：python3 scripts/store_shots.py；只出英文：... en）
 rm -rf .build/store                       # 名字改过之后一定要清，否则旧图会一起被拷进去
