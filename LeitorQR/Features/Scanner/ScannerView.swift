@@ -168,16 +168,26 @@ struct ScannerView: View {
                 model.onFailure = { ScanFeedback.failed() }
                 ScanFeedback.prepare()
                 #if DEBUG
-                // `LEITORQR_BATCH_MODE=1`：验收连续扫描时不用先手动点顶部的开关。
-                if DebugLaunchOptions.batchMode { isBatchMode = true }
+                // `LEITORQR_BATCH_MODE=1`：验收连续扫描时不用先手动点顶部的开关；
+                // `=0` 强制关掉（开关是 @AppStorage，上一轮拍的批次图会留 true）。
+                if let forced = DebugLaunchOptions.batchMode { isBatchMode = forced }
                 // `LEITORQR_OPEN_BATCH_REVIEW=1`：直接开批次页，验收清单与底部操作。
                 if DebugLaunchOptions.openBatchReview, batchItems.isEmpty {
                     isBatchMode = true
-                    // 其中两项故意重复，用来验收「相同的码合并成一行 ×N」。
+                    // 按真实一次盘点会话的样子铺满：链接、商品条码、电话、优惠文案（连着扫了 3 次）、
+                    // 邮箱、位置、短信、另一个条码。
+                    // **内容要短**：每行右侧还有「+/复制」（合并行还有「− ×N」），长 URL 会被省略成
+                    // 「https://loja.exemplo…」，铺在商店图里像是卡坏了。
+                    // **不放 Wi-Fi 码**：列表直接显示 rawValue，会把明文密码印在图上。
                     batchItems = [
-                        BatchScanEntry(content: ScanContent(rawValue: "https://loja.exemplo.pt/item/4821", barcodeFormat: .qrCode)),
-                        BatchScanEntry(content: ScanContent(rawValue: "5901234123457", barcodeFormat: .ean13), count: 3),
-                        BatchScanEntry(content: ScanContent(rawValue: "WIFI:T:WPA;S:Casa;P:segredo;;", barcodeFormat: .qrCode))
+                        BatchScanEntry(content: ScanContent(rawValue: "loja.exemplo.pt", barcodeFormat: .qrCode)),
+                        BatchScanEntry(content: ScanContent(rawValue: "5601234567892", barcodeFormat: .ean13)),
+                        BatchScanEntry(content: ScanContent(rawValue: "tel:+351912345678", barcodeFormat: .qrCode)),
+                        BatchScanEntry(content: ScanContent(rawValue: "Cupão LOJA3", barcodeFormat: .qrCode), count: 3),
+                        BatchScanEntry(content: ScanContent(rawValue: "geral@loja.pt", barcodeFormat: .qrCode)),
+                        BatchScanEntry(content: ScanContent(rawValue: "7891234567895", barcodeFormat: .ean13)),
+                        BatchScanEntry(content: ScanContent(rawValue: "geo:38.7223,-9.1393", barcodeFormat: .qrCode)),
+                        BatchScanEntry(content: ScanContent(rawValue: "5901234123457", barcodeFormat: .ean13))
                     ]
                     showBatchReview = true
                 }

@@ -197,7 +197,7 @@ Terms of Use: https://mg1988.github.io/leitorqr-privacy/#terms
 
 ---
 
-## 四、截图（7 张 × 2 语言，1206×2622 · iPhone Pro 6.3 吋）
+## 四、截图（8 张 × 2 语言，1206×2622 · iPhone Pro 6.3 吋）
 
 两套同构、同版式的图，只换语言与文案：`store/screenshots/pt-BR/` 与 `store/screenshots/en/`，**文件名顺序即 App Store 展示顺序**。
 
@@ -208,10 +208,11 @@ Terms of Use: https://mg1988.github.io/leitorqr-privacy/#terms
 | 1 | `01_escanear.png`         | Aponte e pronto      | Lê na hora, sem precisar fotografar.    | **扫码页**（取景框 + 手电/相册 + 自动识别） |
 | 2 | `02_criar.png`            | Códigos com a sua cara | Cores, pontos, olhos, logo e modelos.   | 创建设计页（网址码 + 8 款样式）        |
 | 3 | `03_codigo_barras.png`    | Lê QR e código de barras | EAN-13, Code 128, Code 39 e mais.     | 商品条码扫描结果（EAN-13 + 号码 + 复制） |
-| 4 | `04_risco.png`            | Confere o link antes de abrir | Avisa domínio falso, sem HTTPS, golpe. | 风险判定页                  |
-| 5 | `05_historico.png`        | Nunca perca um código | Histórico no aparelho, com busca e filtros. | 历史页（统计 + 今天/昨天分组）      |
-| 6 | `06_privacidade.png`      | Sem conta. Sem anúncio. | Nenhum dado sai do aparelho.           | 引导隐私页                    |
-| 7 | `07_preco.png`            | Pague uma vez. Use sempre. | Sem assinatura, sem cobrança mensal.  | 设置页会员卡                   |
+| 4 | `04_lote.png`             | Muitos códigos, uma só lista | Leitura contínua, conta repetidos e exporta. | **连续扫描批次页**（8 条混合类型，含 `×3` 合并行 + 复制全部/导出） |
+| 5 | `05_risco.png`            | Confere o link antes de abrir | Avisa domínio falso, sem HTTPS, golpe. | 风险判定页                  |
+| 6 | `06_historico.png`        | Nunca perca um código | Histórico no aparelho, com busca e filtros. | 历史页（统计 + 今天/昨天分组）      |
+| 7 | `07_privacidade.png`      | Sem conta. Sem anúncio. | Nenhum dado sai do aparelho.           | 引导隐私页                    |
+| 8 | `08_preco.png`            | Pague uma vez. Use sempre. | Sem assinatura, sem cobrança mensal.  | 设置页会员卡                   |
 
 ### en
 
@@ -220,10 +221,11 @@ Terms of Use: https://mg1988.github.io/leitorqr-privacy/#terms
 | 1 | `01_escanear.png`      | Point. Scan. Done.        | Reads instantly, no shutter needed.      | 扫码页     |
 | 2 | `02_criar.png`         | Codes that look like you  | Colors, dots, eyes, logo and templates.  | 创建设计页   |
 | 3 | `03_codigo_barras.png` | Reads QR and barcodes     | EAN-13, Code 128, Code 39 and more.      | 条码扫描结果  |
-| 4 | `04_risco.png`         | Check the link before you open | Flags fake domains, no HTTPS, scam words. | 风险判定页   |
-| 5 | `05_historico.png`     | Never lose a code again   | On-device history with search and filters. | 历史页     |
-| 6 | `06_privacidade.png`   | No account. No ads.       | Nothing ever leaves your phone.          | 引导隐私页   |
-| 7 | `07_preco.png`         | Pay once. Use forever.    | No subscription, no monthly bill.        | 设置页会员卡  |
+| 4 | `04_lote.png`          | Many codes, one list      | Continuous scan, repeat counts and export. | 连续扫描批次页 |
+| 5 | `05_risco.png`         | Check the link before you open | Flags fake domains, no HTTPS, scam words. | 风险判定页   |
+| 6 | `06_historico.png`     | Never lose a code again   | On-device history with search and filters. | 历史页     |
+| 7 | `07_privacidade.png`   | No account. No ads.       | Nothing ever leaves your phone.          | 引导隐私页   |
+| 8 | `08_preco.png`         | Pay once. Use forever.    | No subscription, no monthly bill.        | 设置页会员卡  |
 
 ### 第一张图必须是扫码页（2026-12-02 返工）
 
@@ -238,28 +240,31 @@ Terms of Use: https://mg1988.github.io/leitorqr-privacy/#terms
 - 贴进去的码是用 App 自己的 Core Image 渲染器生成的真码，**贴完仍可用 Vision 解出 `https://cafe-central.pt`**，所以用户拿手机对着商店图能扫开；
 - `LEITORQR_FAKE_TORCH=1` 让手电按钮出现在左上——真机有闪光灯时本来就在，模拟器没有设备才不显示，这不是无中生有。
 
-### 卖点排序（2026-12-02 第三轮重做）
+### 卖点排序（2026-12-02 第三轮重做，第五轮补「批量」）
 
 **第一版**：风险 → Wi-Fi → 历史 → 创作 → 18 类型 → 30 语言。
 **第二版**：Wi-Fi → 风险 → 创作 → 历史 → 隐私 → 价格。
 **第三版**：**扫码 → 创作 → 条码 → 风险 → 历史 → 隐私 → 价格**。
+**第四版（当前）**：扫码 → 创作 → 条码 → **批量** → 风险 → 历史 → 隐私 → 价格。
 
-三次打回各修掉一类问题：
+四次打回各修掉一类问题：
 
 1. **Wi-Fi 不是卖点**。iOS 系统相机扫到 `WIFI:` 二维码本身就会提示加入网络，用户没必要为这个装 App；而且 Wi-Fi 二维码在日常里出现频率很低，也不是任何人的搜索词。它被放进首图纯粹是因为**模拟器里它最好截、画面最自解释**——是按"截图好不好做"排的，不是按"用户为什么下载"排的。
 2. **创建二维码是真正的差异点**。系统相机完全不能生成二维码，而「gerador de qr code」在巴西是搜索量极高的词，商店名里就带 `Gerador`。
 3. **支持条码要单独露脸**。「código de barras」是另一个高搜索量词（商品、快递、库存标签），而且结果页会明确标出 `EAN-13` / `Code 128` / `Code 39`。
 4. **扫码页必须第一张**（第三轮补的）。前两版整本图里没有一张是扫码页——最本职的动作缺席，后面排得再对也白搭。原因见上一节「第一张图必须是扫码页」。
+5. **批量（连续扫描）单独占一张**（第五轮补的）。这是「盘点 / 入库 / 收快递」场景的下载理由，和「扫一个二维码」不是同一件事；而且它能一次性把**条码**也带出来——批次列表里三行都标着 `Código de barras · EAN-13`。前三轮整本图都没有它。
 
 | 顺序 | 用户在搜什么 / 担心什么        | 卖点                          |
 | -- | ------------------- | --------------------------- |
 | 1  | 「这东西能把码读出来吗？」         | 打开即扫、自动识别、手电与相册兜底         |
 | 2  | 「能自己做二维码吗？」         | 自定义颜色、码点、定位眼、中心 logo、12 款模板 |
 | 3  | 「只有二维码？商品条码能扫吗？」    | EAN-13 / EAN-8 / Code 128 / Code 39 / PDF417 / Data Matrix / Aztec |
-| 4  | 「扫到坏链接会不会坑我？」       | 打开前先判风险，并说清原因               |
-| 5  | 「扫过的还找得回来吗？」        | 本地历史，带搜索、筛选、按类型分组           |
-| 6  | 「会不会偷数据、塞广告？」       | 无账号、无广告、无第三方 SDK            |
-| 7  | 「要我订阅吗？」            | 一次买断，不续费、不月付                |
+| 4  | 「一次要扫几十个怎么办？」        | 连续扫描：不打断取景、重复码合并成 ×N、整批复制或导出 CSV |
+| 5  | 「扫到坏链接会不会坑我？」       | 打开前先判风险，并说清原因               |
+| 6  | 「扫过的还找得回来吗？」        | 本地历史，带搜索、筛选、按类型分组           |
+| 7  | 「会不会偷数据、塞广告？」       | 无账号、无广告、无第三方 SDK            |
+| 8  | 「要我订阅吗？」            | 一次买断，不续费、不月付                |
 
 两条硬规则不变：
 
@@ -287,12 +292,13 @@ export LEITORQR_DEVICE=$D LEITORQR_SHOT_DELAY=20
 
 # 抓原始截图。LANG 换 en 时把输出名加 _en 后缀（store_shots.py 按后缀找英文原图）；
 # 每张都必须带 LEITORQR_LANGUAGE——重装后 App 内语言会回到系统语言（英文）。
-# 顺序与上表一一对应：01_escanear 02_criar 03_codigo_barras 04_risco 05_historico 06_privacidade 07_preco
+# 顺序与上表一一对应：01_escanear 02_criar 03_codigo_barras 04_lote 05_risco 06_historico 07_privacidade 08_preco
 LANG=pt-BR; SUF=""          # 英文版：LANG=en; SUF="_en"
 
 # 01 扫码页：模拟器没摄像头，FAKE_CAMERA 只画虚化背景 + FORCE_SCANNER_UI 强制渲染扫描页；
 # FAKE_TORCH 让手电按钮出现在左上（真机有闪光灯时本来就在）。取景框里的码稍后合成。
-./scripts/shot.sh s_scan$SUF   --env LEITORQR_LANGUAGE=$LANG --env LEITORQR_FAKE_CAMERA=1 --env LEITORQR_FORCE_SCANNER_UI=1 --env LEITORQR_FAKE_TORCH=1
+# BATCH_MODE=0 同上：否则顶部会多一条「Lote: N」浮条，首图就不能用了。
+./scripts/shot.sh s_scan$SUF   --env LEITORQR_LANGUAGE=$LANG --env LEITORQR_BATCH_MODE=0 --env LEITORQR_FAKE_CAMERA=1 --env LEITORQR_FORCE_SCANNER_UI=1 --env LEITORQR_FAKE_TORCH=1
 
 # 02 创作：内容是网址（不用 Wi-Fi——密码会明文露在图上，且 Wi-Fi 已不作为卖点）。
 # 自动跳第 2 步靠 AUTOSAVE_HISTORY（onAppear 里判断 styleSheet || autosaveHistory）。
@@ -300,10 +306,18 @@ LANG=pt-BR; SUF=""          # 英文版：LANG=en; SUF="_en"
 
 # 03 条码：SIMULATE_FORMAT 让结果页标出 EAN-13（默认注入一律是 qrCode）。
 # 号码 7891234567895 是校验位正确、能真解的 EAN-13。
-./scripts/shot.sh s_barcode$SUF --env LEITORQR_LANGUAGE=$LANG --env LEITORQR_FAKE_CAMERA=1 --env LEITORQR_FORCE_SCANNER_UI=1 --env LEITORQR_SHEET_LARGE=1 --env LEITORQR_FORCE_PREMIUM=1 --env LEITORQR_SIMULATE_FORMAT=ean13 --env "LEITORQR_SIMULATE_SCAN=7891234567895"
+# BATCH_MODE=0 是必需项：连续扫描开关存在 @AppStorage 里，拍过 04 之后它会留 true，
+# 那样这次模拟扫码会并进批次、结果页根本不弹（踩过）。四张扫码类图都带它。
+./scripts/shot.sh s_barcode$SUF --env LEITORQR_LANGUAGE=$LANG --env LEITORQR_BATCH_MODE=0 --env LEITORQR_FAKE_CAMERA=1 --env LEITORQR_FORCE_SCANNER_UI=1 --env LEITORQR_SHEET_LARGE=1 --env LEITORQR_FORCE_PREMIUM=1 --env LEITORQR_SIMULATE_FORMAT=ean13 --env "LEITORQR_SIMULATE_SCAN=7891234567895"
 
-# 04 风险
-./scripts/shot.sh s_risk$SUF    --env LEITORQR_LANGUAGE=$LANG --env LEITORQR_FAKE_CAMERA=1 --env LEITORQR_FORCE_SCANNER_UI=1 --env LEITORQR_SHEET_LARGE=1 --env LEITORQR_FORCE_PREMIUM=1 --env "LEITORQR_SIMULATE_SCAN=http://192.168.0.1/banco/login"
+# 04 批量：OPEN_BATCH_REVIEW 用 ScannerView 里那段 DEBUG 种子直接开批次页
+# （模拟器扫不出八个码）。种子内容要短——每行右侧还有「+/复制」、合并行还有「− ×N」，
+# 长 URL 会被省略成「https://loja.exemplo…」，摆在商店图里像卡坏了；
+# 也**不要放 Wi-Fi 码**，列表直接显示 rawValue，明文密码会印在图上。
+./scripts/shot.sh s_lote$SUF    --env LEITORQR_LANGUAGE=$LANG --tab scanner --env LEITORQR_FAKE_CAMERA=1 --env LEITORQR_FORCE_SCANNER_UI=1 --env LEITORQR_FAKE_TORCH=1 --env LEITORQR_OPEN_BATCH_REVIEW=1 --env LEITORQR_FORCE_PREMIUM=1
+
+# 05 风险
+./scripts/shot.sh s_risk$SUF    --env LEITORQR_LANGUAGE=$LANG --env LEITORQR_BATCH_MODE=0 --env LEITORQR_FAKE_CAMERA=1 --env LEITORQR_FORCE_SCANNER_UI=1 --env LEITORQR_SHEET_LARGE=1 --env LEITORQR_FORCE_PREMIUM=1 --env "LEITORQR_SIMULATE_SCAN=http://192.168.0.1/banco/login"
 
 xcrun simctl uninstall $D com.mg.localicard   # 历史种子只在库为空时写入，不卸载就只有上一张的扫码记录
 ./scripts/shot.sh s_history$SUF --env LEITORQR_LANGUAGE=$LANG --tab history --env LEITORQR_SEED_HISTORY=1 --env LEITORQR_SEED_HISTORY_COUNT=6 --env LEITORQR_FORCE_PREMIUM=1

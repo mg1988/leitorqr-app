@@ -214,9 +214,17 @@ enum DebugLaunchOptions {
         ProcessInfo.processInfo.environment["LEITORQR_SIMULATE_SCAN"]
     }
 
-    /// `LEITORQR_BATCH_MODE=1` 启动时打开「连续扫描」开关，验收批次浮条与批次页。
-    static var batchMode: Bool {
-        ProcessInfo.processInfo.environment["LEITORQR_BATCH_MODE"] == "1"
+    /// `LEITORQR_BATCH_MODE=1` 打开 / `=0` 关闭「连续扫描」开关，验收批次浮条与批次页。
+    ///
+    /// 用三态而不是 Bool：这个开关是 `@AppStorage`，会跨启动留存。
+    /// `LEITORQR_OPEN_BATCH_REVIEW=1` 拍完批次页后再拍扫码结果页时，
+    /// 上一轮留下的 `true` 会让模拟扫码直接并进批次、结果页永远不弹（踩过）。
+    static var batchMode: Bool? {
+        switch ProcessInfo.processInfo.environment["LEITORQR_BATCH_MODE"] {
+        case "1": return true
+        case "0": return false
+        default: return nil
+        }
     }
 
     /// `LEITORQR_OPEN_BATCH_REVIEW=1` 用几条示例直接打开批次页，验收清单与底部操作。
