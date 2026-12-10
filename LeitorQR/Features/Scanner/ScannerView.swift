@@ -68,6 +68,8 @@ struct ScannerView: View {
     /// 顶部控件条（手电 / 连续扫描 / 相册）的底边，窗口坐标。
     /// 传给相机预览层，让这条线以上的点击不触发对焦——见 `CameraPreviewView.controlsBottom`。
     @State private var controlsBottom: CGFloat = 0
+    /// 手电按钮的窗口矩形，手电光锥的起点。
+    @State private var torchAnchor: CGRect = .zero
     @State private var detectTask: Task<Void, Never>?
     /// 仅 Debug：`LEITORQR_SIMULATE_SCAN` 只注入一次。
     @State private var didSimulateScan = false
@@ -168,6 +170,9 @@ struct ScannerView: View {
             }
             .onPreferenceChange(ControlsBottomKey.self) { bottom in
                 controlsBottom = bottom
+            }
+            .onPreferenceChange(TorchAnchorKey.self) { rect in
+                torchAnchor = rect
             }
             .onAppear {
                 model.onDetected = handleDetected
@@ -302,8 +307,11 @@ struct ScannerView: View {
     }
 
     /// 取景框圆角：待机圆润，锁定到码上时收紧，贴合码的直角。
+    ///
+    /// UI 稿的框角比早先那版紧得多（弧半径只占框边 3% 左右，2026-12-10 量过），
+    /// 圆角大到 26 时四角的弧会吃掉角标一半的长度，看着像个圆角卡片而不是取景框。
     private var lensCornerRadius: CGFloat {
-        showSuccess ? 16 : 34
+        showSuccess ? 10 : 18
     }
 
     /// 取景框边长。
@@ -373,6 +381,18 @@ struct ScannerView: View {
                 )
                 .opacity(reticleFrame == .zero ? 0 : 1)
 
+                // 手电开着时：一束暖光从手电按钮打到取景框上，框内另有一道左右往复的扫光。
+                // 放在取景框之上、压暗层之下，才像「照亮了画面」而不是盖在上面。
+                TorchBeamView(
+                    lensRect: lensTarget,
+                    cornerRadius: lensCornerRadius,
+                    anchor: torchAnchor,
+                    isOn: isTorchOn,
+                    isLocked: showSuccess
+                )
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+
                 // 结果页弹出时只压暗、不磨砂：iOS 26 的 sheet 自己就是玻璃，
                 // 背后保留真实画面，玻璃才有东西可折射。
                 Color.black.opacity(0.32)
@@ -429,6 +449,14 @@ struct ScannerView: View {
                 Spacer(minLength: Theme.Spacing.m)
                 lensArea
                 Spacer(minLength: Theme.Spacing.m)
+
+                // 底部爪印水印：UI 稿里很淡，只用来收束画面，不承载操作。
+                PawPrintShape()
+                    .fill(Color.white.opacity(0.14))
+                    .frame(width: 40, height: 34)
+                    .padding(.bottom, Theme.Spacing.xs)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
             }
 
             if let focusPoint {
@@ -469,27 +497,14 @@ struct ScannerView: View {
         .environment(\.colorScheme, .dark)
     }
 
-    /// 顶部：左手电、连续扫描切换、右相册，玻璃圆钮放进同一个玻璃容器。
+    /// 顶部：左手电、连续扫描切换、右相册 → 改为 UI 稿的顺序：
+    /// 左「连续扫描」，右「手电」「相册」。手电开着时它会向下打出一束光（见 `torchBeam`）。
     private var topBar: some View {
         GlassGroup(spacing: Theme.Spacing.s) {
-            HStack {
-                if showsTorch {
-                    GlassCircleButton(
-                        systemImage: isTorchOn ? "flashlight.on.fill" : "flashlight.off.fill",
-                        tint: isTorchOn ? Theme.Palette.torch.opacity(0.22) : nil,
-                        size: 46,
-                        accessibilityLabel: L10n.Scanner.flashlight,
-                        isOn: isTorchOn,
-                        action: toggleTorch
-                    )
-                    .sensoryFeedback(.impact(weight: .light), trigger: isTorchOn)
-                }
-
-                Spacer(minLength: 0)
-
-                // 连续扫描模式开关
+            HStack(spacing: Theme.Spacing.s) {
+                // 左：连续扫描模式开关
                 GlassCircleButton(
-                    systemImage: isBatchMode ? "rectangle.stack.fill" : "rectangle.stack",
+                    systemImage: "circle.dashed",
                     tint: isBatchMode ? Theme.Palette.scanLock.opacity(0.28) : nil,
                     size: 46,
                     accessibilityLabel: L10n.BatchScan.modeToggle,
@@ -504,6 +519,33 @@ struct ScannerView: View {
                     }
                 }
                 .sensoryFeedback(.selection, trigger: isBatchMode)
+
+                Spacer(minLength: 0)
+
+                if showsTorch {
+                    GlassCircleButton(
+                        systemImage: isTorchOn ? "flashlight.on.fill" : "flashlight.off.fill",
+                        // UI 稿里手电开着时按钮仍是白玻璃，只是按钮外有一圈暖光、图标保持白色。
+                        // 早先给 0.22 的暖色 tint，整枚按钮变成实心黄块，比旁边的相册按钮
+                        // 显眼一大截，像「选中了某项」而不是「灯开着」。这里只留 0.09 的底温。
+                        tint: isTorchOn ? Theme.Palette.torch.opacity(0.09) : nil,
+                        size: 46,
+                        accessibilityLabel: L10n.Scanner.flashlight,
+                        isOn: isTorchOn,
+                        onColor: .white,
+                        action: toggleTorch
+                    )
+                    .sensoryFeedback(.impact(weight: .light), trigger: isTorchOn)
+                    .background {
+                        // 光锥的起点：这一枚按钮的窗口坐标，交给 `TorchBeamView` 画光束。
+                        GeometryReader { proxy in
+                            Color.clear.preference(
+                                key: TorchAnchorKey.self,
+                                value: proxy.frame(in: .global)
+                            )
+                        }
+                    }
+                }
 
                 PhotosGlassPicker(pickedItem: $pickedItem, style: .icon, iconSize: 46)
             }
@@ -543,10 +585,10 @@ struct ScannerView: View {
         .accessibilityLabel(L10n.BatchScan.statusBadge(batchTotalCount))
     }
 
-    /// 取景框占位 + 提示胶囊。取景框本身由背景里的 `ScannerViewfinder` 画（这里只报告位置），
+    /// 取景框占位 + 框下的提示。取景框本身由背景里的 `ScannerViewfinder` 画（这里只报告位置），
     /// 这样锁定时取景框才能离开占位、贴到画面里任意位置的码上。
     private var lensArea: some View {
-        VStack(spacing: Theme.Spacing.l) {
+        VStack(spacing: 18) {
             Color.clear
                 .frame(width: lensSide, height: lensSide)
                 .background {
@@ -554,36 +596,69 @@ struct ScannerView: View {
                         Color.clear.preference(key: ReticleFrameKey.self, value: proxy.frame(in: .global))
                     }
                 }
+                // 探头猫：坐在取景框上沿，paws 压在框边上（UI 稿的吉祥物）。
+                .overlay(alignment: .top) { catPeek }
                 .accessibilityHidden(true)
 
-            // 提示放进一枚玻璃胶囊：文字压在玻璃上，不直接压在画面上。
-            HStack(spacing: 7) {
-                if showSuccess {
-                    Image(systemName: "checkmark.circle.fill")
-                        .font(.system(size: 15, weight: .bold))
-                        .foregroundStyle(Theme.Palette.scanLock)
-                        .transition(.scale(scale: 0.5).combined(with: .opacity))
-                }
-                if shortcuts.isWiFiScanArmed && !showSuccess {
-                    Image(systemName: "wifi")
-                        .font(.system(size: 14, weight: .bold))
-                        .foregroundStyle(.white)
-                        .transition(.scale(scale: 0.5).combined(with: .opacity))
-                }
-                Text(showSuccess ? L10n.Scanner.detected : (shortcuts.isWiFiScanArmed ? L10n.Scanner.hintWiFi : L10n.Scanner.hint))
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(.white)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .contentTransition(.opacity)
-            }
-            .padding(.horizontal, 18)
-            .padding(.vertical, 11)
-            .glassSurface(RoundedRectangle(cornerRadius: 22, style: .continuous), tone: .dark)
-            .frame(maxWidth: 300)
-            .animation(Theme.Motion.success, value: showSuccess)
-            .animation(Theme.Motion.smooth, value: shortcuts.isWiFiScanArmed)
+            hintLine
         }
+    }
+
+    /// 探头猫。宽度按取景框比例定，底边压在框的上沿：素材是按「趴在一条边上」裁的，
+    /// 所以底边一贴到框线，爪子看起来就搭在框上，被裁掉的下半身也刚好被挡住。
+    private var catPeek: some View {
+        let width = lensSide * 0.66
+        let height = width * 357.0 / 720.0
+        return Image("CatPeek")
+            .resizable()
+            .scaledToFit()
+            .frame(width: width)
+            // 素材是按「趴在一条边沿上」裁的，底边是硬切。压进框内 8pt 后，
+            // 这一刀会正好落在玻璃面板上留一道直线（前爪下方那圈深色毛最明显）。
+            // 这里把底边 9pt 化开，切口就自然融进面板里了。
+            .mask {
+                VStack(spacing: 0) {
+                    Rectangle()
+                    Rectangle()
+                        .frame(height: 9)
+                        .blur(radius: 7)
+                }
+            }
+            .overlay(alignment: .leading) {
+                MotionMarks()
+                    .offset(x: -13, y: -height * 0.22)
+            }
+            .offset(x: -12, y: -height + 8)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
+
+    /// 取景框下的提示。UI 稿里是一行纯文字（不再是玻璃胶囊），所以这里只压一点阴影保证可读。
+    private var hintLine: some View {
+        HStack(spacing: 7) {
+            if showSuccess {
+                Image(systemName: "checkmark.circle.fill")
+                    .font(.system(size: 15, weight: .bold))
+                    .foregroundStyle(Theme.Palette.scanLock)
+                    .transition(.scale(scale: 0.5).combined(with: .opacity))
+            }
+            if shortcuts.isWiFiScanArmed && !showSuccess {
+                Image(systemName: "wifi")
+                    .font(.system(size: 14, weight: .bold))
+                    .foregroundStyle(.white)
+                    .transition(.scale(scale: 0.5).combined(with: .opacity))
+            }
+            Text(showSuccess ? L10n.Scanner.detected : (shortcuts.isWiFiScanArmed ? L10n.Scanner.hintWiFi : L10n.Scanner.hint))
+                .font(.system(size: 14.5, weight: .regular))
+                .foregroundStyle(.white.opacity(0.88))
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .contentTransition(.opacity)
+        }
+        .shadow(color: .black.opacity(0.55), radius: 8, y: 1)
+        .frame(maxWidth: 356)
+        .animation(Theme.Motion.success, value: showSuccess)
+        .animation(Theme.Motion.smooth, value: shortcuts.isWiFiScanArmed)
     }
 
     private var connectingBadge: some View {
@@ -968,6 +1043,16 @@ private struct ControlsBottomKey: PreferenceKey {
     }
 }
 
+/// 手电按钮的窗口矩形。光锥要从这枚按钮的下沿打向取景框，而按钮在 SwiftUI 布局里，
+/// 光锥画在全屏背景层上（窗口坐标），两边只有靠这个值对齐。
+private struct TorchAnchorKey: PreferenceKey {
+    static let defaultValue: CGRect = .zero
+    static func reduce(value: inout CGRect, nextValue: () -> CGRect) {
+        let next = nextValue()
+        if next != .zero { value = next }
+    }
+}
+
 // MARK: - 相册导入
 
 /// 相册入口。两种形态共用一套挑选逻辑：
@@ -1034,30 +1119,270 @@ struct ScannerViewfinder: View {
 
     var body: some View {
         ZStack {
-            Color.black.opacity(isLocked ? 0.34 : 0.16)
+            // 框外压暗。UI 稿是近乎全黑的场景，压得太浅取景框就不「发光」了。
+            Color.black.opacity(isLocked ? 0.44 : 0.30)
                 .mask {
                     LensCutout(hole: hole, cornerRadius: cornerRadius)
                         .fill(style: FillStyle(eoFill: true))
                 }
 
-            LensCorners(cornerRadius: cornerRadius, lineWidth: 4.5)
+            // 框内的玻璃面板：一层很薄的提亮 + 内描边，让取景区像一块镜片而不是空框。
+            RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                .fill(Color.white.opacity(isLocked ? 0.02 : 0.06))
+                .overlay {
+                    RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                        .strokeBorder(Color.white.opacity(0.10), lineWidth: 1)
+                }
+                .frame(width: max(hole.width, 1), height: max(hole.height, 1))
+                .position(x: hole.midX, y: hole.midY)
+
+            // 框中央的激光线：外光晕 + 亮芯，锁定时淡出（那时框已收拢到码上）。
+            laserLine
+                .opacity(isLocked ? 0 : 1)
+                .position(x: hole.midX, y: hole.midY)
+
+            LensCorners(cornerRadius: cornerRadius, lineWidth: 5.5)
                 .stroke(
-                    isLocked ? Theme.Palette.scanLock : Color.white,
-                    style: StrokeStyle(lineWidth: 4.5, lineCap: .round, lineJoin: .round)
+                    isLocked ? Theme.Palette.scanLock : Theme.Palette.scanFrame,
+                    style: StrokeStyle(lineWidth: 5.5, lineCap: .round, lineJoin: .round)
                 )
                 .shadow(
-                    color: isLocked ? Theme.Palette.scanLock.opacity(0.6) : .black.opacity(0.3),
-                    radius: isLocked ? 12 : 4
+                    color: (isLocked ? Theme.Palette.scanLock : Theme.Palette.scanFrame).opacity(0.75),
+                    radius: isLocked ? 14 : 9
                 )
-                .frame(width: max(hole.width + 8, 1), height: max(hole.height + 8, 1))
+                .frame(width: max(hole.width + 6, 1), height: max(hole.height + 6, 1))
                 .position(x: hole.midX, y: hole.midY)
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
+
+    /// 水平激光线。不用渐变：光晕是同一颜色的多层模糊胶囊叠出来的，两端自然收圆。
+    private var laserLine: some View {
+        ZStack {
+            Capsule()
+                .fill(Theme.Palette.scanFrame.opacity(0.62))
+                .frame(width: max(hole.width - 16, 1), height: 14)
+                .blur(radius: 16)
+            Capsule()
+                .fill(Theme.Palette.scanFrame.opacity(0.98))
+                .frame(width: max(hole.width - 14, 1), height: 3.2)
+                .blur(radius: 2.2)
+            Capsule()
+                .fill(Color.white)
+                .frame(width: max(hole.width - 30, 1), height: 1.3)
+        }
+    }
 }
 
-/// 整个矩形 + 镜片圆角矩形；配 even-odd 填充就是「挖了一个洞的玻璃」。
+/// 整屏坐标里的手电光效：一束暖光从手电按钮斜打到取景框上沿，框内再叠一道左右往复的扫光。
+///
+/// 全部用**纯色 + 模糊**叠出光感（项目禁用渐变）：锥体是两三片同色多边形，光晕靠 `blur`，
+/// 两端靠胶囊收圆。关灯时整层淡出，不保留任何残影。
+struct TorchBeamView: View {
+
+    var lensRect: CGRect
+    var cornerRadius: CGFloat
+    /// 手电按钮的窗口矩形（由 `TorchAnchorKey` 量出来）。
+    var anchor: CGRect
+    var isOn: Bool
+    var isLocked: Bool
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var beamTint: Color { Color(hex: 0xFFD98A) }
+
+    var body: some View {
+        ZStack {
+            if isOn, anchor != .zero, lensRect != .zero {
+                beam
+                sweepBand
+            }
+        }
+        .opacity(isOn ? 1 : 0)
+        .animation(Theme.Motion.resolve(Theme.Motion.fade, reduceMotion: reduceMotion), value: isOn)
+        .allowsHitTesting(false)
+    }
+
+    /// 锥体 + 灯口高光 + 几粒黄色火花。
+    ///
+    /// UI 稿里这是一盏**有边界的聚光灯**：从灯口斜下，落在取景框右半边上沿，
+    /// 框内那一段被镜片接着，于是框左上依然是暗的。早先 blur 给到 26、落地区间
+    /// 从框中线起算，整束糊成一片雾，把背景从上到下都染暖了，看着像眩光而不是灯光。
+    private var beam: some View {
+        let apex = CGPoint(x: anchor.midX, y: anchor.maxY - 8)
+        let landingTop = lensRect.minY + 10
+        let span = lensRect.width * 0.40
+        let landingTo = lensRect.maxX + 4
+        let landingFrom = landingTo - span
+
+        return ZStack {
+            // 外侧锥：整束的轮廓，只负责范围。
+            TorchCone(apex: apex, from: landingFrom, to: landingTo, top: landingTop, halfWidth: 15)
+                .fill(beamTint.opacity(0.12))
+                .blur(radius: 12)
+
+            // 内侧锥：灯芯，边缘更清楚才有「打过去」的方向感。
+            TorchCone(
+                apex: apex,
+                from: landingFrom + span * 0.42,
+                to: landingTo,
+                top: landingTop,
+                halfWidth: 5
+            )
+            .fill(beamTint.opacity(0.26))
+            .blur(radius: 6)
+
+            // 落在框上沿的光池：锥体是光束，这一块是「被照亮的面」。
+            Ellipse()
+                .fill(beamTint.opacity(0.30))
+                .frame(width: span * 1.02, height: 46)
+                .blur(radius: 18)
+                .position(x: landingTo - span * 0.34, y: landingTop + 2)
+
+            // 落点高光：光与框相接的那一小块最亮，少了它光束看着「悬空」、没打到框上。
+            Ellipse()
+                .fill(Color(hex: 0xFFF3D0).opacity(0.40))
+                .frame(width: span * 0.52, height: 16)
+                .blur(radius: 9)
+                .position(x: landingTo - span * 0.34, y: landingTop)
+
+            // 框内受光：镜片接着灯光的那一小片，裁在圆角里，光才不会漏到框外。
+            insideWash(span: span, landingTo: landingTo)
+
+            // 灯口的高光团
+            Circle()
+                .fill(Color(hex: 0xFFF0C2).opacity(0.5))
+                .frame(width: 22, height: 22)
+                .blur(radius: 9)
+                .position(x: apex.x, y: apex.y - 5)
+
+            // 火花：灯口左侧三撇，随开灯淡入
+            ForEach(0..<3, id: \.self) { index in
+                Capsule()
+                    .fill(Color(hex: 0xFFE07A).opacity(0.9))
+                    .frame(width: 3, height: index == 1 ? 7 : 5)
+                    .rotationEffect(.degrees(index == 0 ? -42 : (index == 1 ? -18 : 12)))
+                    .position(
+                        x: anchor.minX - 6 - CGFloat(index) * 7,
+                        y: anchor.minY + 10 + CGFloat(index) * 5
+                    )
+                    .blur(radius: 0.4)
+            }
+        }
+        .blendMode(.screen)
+    }
+
+    /// 镜片内侧的受光面：一个贴着框右上角的光团，裁剪进圆角，不外溢。
+    ///
+    /// 坐标要**相对镜片**：先在一个镜片大小的容器里用 `offset` 摆好，再整体
+    /// `position` 到取景框中心。直接用整屏坐标 `position` 会被镜片容器裁掉。
+    private func insideWash(span: CGFloat, landingTo: CGFloat) -> some View {
+        ZStack {
+            Ellipse()
+                .fill(beamTint.opacity(0.20))
+                .frame(width: span * 1.04, height: max(lensRect.height * 0.70, 1))
+                .blur(radius: 34)
+                .offset(
+                    x: (landingTo - span * 0.34) - lensRect.midX,
+                    y: (lensRect.minY + 44) - lensRect.midY
+                )
+        }
+        .frame(width: max(lensRect.width, 1), height: max(lensRect.height, 1))
+        .clipShape(RoundedRectangle(cornerRadius: max(cornerRadius - 4, 8), style: .continuous))
+        .position(x: lensRect.midX, y: lensRect.midY)
+    }
+
+    /// 框内的左右扫光：一条很宽的光带在镜片里往复走，超出部分被镜片圆角裁掉。
+    ///
+    /// 用 `TimelineView(.animation)` 而不是 `withAnimation(.repeatForever)`：后者在这层
+    /// （跟着偏好值不断重算的整屏坐标视图里）实测拿不到稳定相位，两帧截图完全没变化。
+    private var sweepBand: some View {
+        TimelineView(.animation(paused: reduceMotion)) { context in
+            let period: Double = 4.2
+            let phase = reduceMotion
+                ? 0.5
+                : 0.5 + 0.5 * sin(context.date.timeIntervalSinceReferenceDate * 2 * .pi / period)
+            Rectangle()
+                .fill(Color(hex: 0xFFC978).opacity(0.24))
+                .frame(width: max(lensRect.width * 0.46, 1), height: max(lensRect.height, 1))
+                .blur(radius: 26)
+                .offset(x: (phase - 0.5) * lensRect.width * 0.94)
+                .frame(width: max(lensRect.width, 1), height: max(lensRect.height, 1))
+                .clipShape(
+                    RoundedRectangle(cornerRadius: max(cornerRadius - 4, 8), style: .continuous)
+                )
+                .position(x: lensRect.midX, y: lensRect.midY)
+                .opacity(isLocked ? 0 : 1)
+        }
+    }
+}
+
+/// 手电锥体：灯口一个小口，往下张开到取景框上沿的一段区间。
+struct TorchCone: Shape {
+    var apex: CGPoint
+    var from: CGFloat
+    var to: CGFloat
+    var top: CGFloat
+    var halfWidth: CGFloat
+
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        path.move(to: CGPoint(x: apex.x - halfWidth, y: apex.y))
+        path.addLine(to: CGPoint(x: apex.x + halfWidth, y: apex.y))
+        path.addLine(to: CGPoint(x: to, y: top))
+        path.addLine(to: CGPoint(x: from, y: top))
+        path.closeSubpath()
+        return path
+    }
+}
+
+/// 猫左侧的两道蓝色动作线（UI 稿里表示「探头」的小记号）。
+struct MotionMarks: View {
+    var body: some View {
+        HStack(spacing: 6) {
+            ForEach(0..<2, id: \.self) { index in
+                Capsule()
+                    .fill(Theme.Palette.scanFrame)
+                    .frame(width: 4.5, height: index == 0 ? 12 : 18)
+                    .rotationEffect(.degrees(-28))
+                    .offset(y: index == 0 ? 3 : -3)
+            }
+        }
+        .shadow(color: Theme.Palette.scanFrame.opacity(0.75), radius: 5)
+        .allowsHitTesting(false)
+    }
+}
+
+/// 爪印水印：四个脚趾 + 一块掌垫。
+struct PawPrintShape: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        let w = rect.width
+        let h = rect.height
+        // 掌垫
+        path.addRoundedRect(
+            in: CGRect(x: rect.minX + w * 0.23, y: rect.minY + h * 0.46, width: w * 0.54, height: h * 0.44),
+            cornerSize: CGSize(width: w * 0.22, height: h * 0.22)
+        )
+        // 四趾：中间两枚更高，外侧两枚外撇（用椭圆近似）
+        let toes: [(cx: CGFloat, cy: CGFloat, d: CGFloat)] = [
+            (0.15, 0.30, 0.19),
+            (0.35, 0.14, 0.21),
+            (0.57, 0.14, 0.21),
+            (0.77, 0.30, 0.19)
+        ]
+        for toe in toes {
+            path.addEllipse(in: CGRect(
+                x: rect.minX + w * (toe.cx - toe.d / 2),
+                y: rect.minY + h * toe.cy,
+                width: w * toe.d,
+                height: h * toe.d * 1.25
+            ))
+        }
+        return path
+    }
+}
 /// `hole` 和圆角都可动画，锁定时洞平滑地收拢到码上。
 struct LensCutout: Shape {
     var hole: CGRect
@@ -1101,7 +1426,7 @@ struct LensCorners: Shape {
         let side = min(r0.width, r0.height)
         guard side > 4 else { return path }
         let radius = min(cornerRadius + inset, side / 2)
-        let leg = min(side * 0.14, 30)
+        let leg = min(side * 0.12, 30)
         let x0 = r0.minX, y0 = r0.minY, x1 = r0.maxX, y1 = r0.maxY
 
         // 左上

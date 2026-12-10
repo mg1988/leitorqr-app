@@ -50,6 +50,8 @@ enum Theme {
         static let cameraBackdrop = Color(hex: 0x07090D)
         /// 命中瞬间取景框的锁定色。压在实时画面上，固定用亮一档的薄荷绿。
         static let scanLock = Color(hex: 0x34D399)
+        /// 取景框四角的常态色（UI 稿的冰蓝），也是框内激光线的光晕色。
+        static let scanFrame = Color(hex: 0x4FA8FF)
         /// 手电筒开启态。
         static let torch = Color(hex: 0xFFD54A)
     }
