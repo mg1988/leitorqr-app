@@ -381,14 +381,13 @@ struct ScannerView: View {
                 )
                 .opacity(reticleFrame == .zero ? 0 : 1)
 
-                // 手电开着时：一束暖光从手电按钮打到取景框上，框内另有一道左右往复的扫光。
+                // 手电开着时：一束暖光从手电按钮打到取景框上，并继续灌进镜片里。
                 // 放在取景框之上、压暗层之下，才像「照亮了画面」而不是盖在上面。
                 TorchBeamView(
                     lensRect: lensTarget,
                     cornerRadius: lensCornerRadius,
                     anchor: torchAnchor,
-                    isOn: isTorchOn,
-                    isLocked: showSuccess
+                    isOn: isTorchOn
                 )
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
@@ -615,6 +614,10 @@ struct ScannerView: View {
             .resizable()
             .scaledToFit()
             .frame(width: width)
+            // 猫始终在光效**之上**（光画在 `screenBackdrop` 里，猫在这里），
+            // 手电再亮也不该染到毛上——用户的要求就是「猫在最顶层」。
+            // 试过给猫补一层受光面，`plusLighter` 没被猫的 alpha 约束，
+            // 直接糊出一个方形亮块，撤掉。
             // 素材是按「趴在一条边沿上」裁的，底边是硬切。压进框内 8pt 后，
             // 这一刀会正好落在玻璃面板上留一道直线（前爪下方那圈深色毛最明显）。
             // 这里把底边 9pt 化开，切口就自然融进面板里了。
@@ -1188,11 +1191,11 @@ struct TorchBeamView: View {
     /// 手电按钮的窗口矩形（由 `TorchAnchorKey` 量出来）。
     var anchor: CGRect
     var isOn: Bool
-    var isLocked: Bool
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private var beamTint: Color { Color(hex: 0xFFD98A) }
+    /// 暖琥珀。0xFFD98A 太淡，screen 混到亮底上会洗成近白，读不出「暖光」。
+    private var beamTint: Color { Color(hex: 0xFFCE84) }
 
     var body: some View {
         ZStack {
@@ -1201,7 +1204,6 @@ struct TorchBeamView: View {
                 TimelineView(.animation(paused: reduceMotion)) { context in
                     beam(sway: reduceMotion ? 0 : sway(at: context.date))
                 }
-                sweepBand
             }
         }
         .opacity(isOn ? 1 : 0)
@@ -1230,14 +1232,16 @@ struct TorchBeamView: View {
         // 落点整段留在框内：右端离右边留出余量，左端不许越过左边。
         let landingTo = min(lensRect.maxX - 20 + sway, lensRect.maxX - 10)
         let landingFrom = max(landingTo - span, lensRect.minX + 10)
-        let depth = lensRect.height * 0.62
+        let depth = lensRect.height * 0.76
         // 张角：落地区间半宽 ÷ 灯口到框沿的落差。内外共用它，才是同一条光。
         let tanAngle = (span / 2) / max(top - anchor.midY, 1)
         let rawSpread = depth * tanAngle
         // 进镜片后越散越宽，但到镜片边缘为止——光不穿出玻璃，也就不需要蒙版。
         // 早先用「整屏裁切 + 并集蒙版」把镜片那半裁掉了，框内其实是黑的。
-        let spreadRight = max(min(rawSpread, lensRect.maxX - 10 - landingTo), 0)
-        let spreadLeft = max(min(rawSpread, landingFrom - lensRect.minX - 10), 0)
+        // 一直散到玻璃边沿为止（不是差 10pt 停下——那样会在框内留一道竖直的暗墙，
+        // 差分图里看得很清楚）。停边沿上就正好压在面板那道 1pt 描边上。
+        let spreadRight = max(min(rawSpread, lensRect.maxX - 1 - landingTo), 0)
+        let spreadLeft = max(min(rawSpread, landingFrom - lensRect.minX - 1), 0)
 
         // 灯口取按钮**中心**，不是下沿：顶端那段被按钮自己盖住，
         // 看起来就是从灯口射出，中间不再有断口。
@@ -1253,6 +1257,16 @@ struct TorchBeamView: View {
             spreadLeft: spreadLeft,
             spreadRight: spreadRight
         )
+        let hotCore = TorchBeamShape(
+            apex: apex,
+            apexHalf: 3,
+            from: landingFrom + span * 0.62,
+            to: landingTo,
+            top: top,
+            depth: depth * 0.34,
+            spreadLeft: spreadLeft * 0.10,
+            spreadRight: spreadRight * 0.35
+        )
         let core = TorchBeamShape(
             apex: apex,
             apexHalf: 5,
@@ -1266,27 +1280,33 @@ struct TorchBeamView: View {
 
         return ZStack {
             body
-                .fill(beamTint.opacity(0.15))
+                .fill(beamTint.opacity(0.24))
                 .blur(radius: 20)
 
+            // 中段：偏白的暖芯，光的「肉」
             core
-                .fill(beamTint.opacity(0.20))
+                .fill(Color(hex: 0xFFEFC8).opacity(0.32))
                 .blur(radius: 8)
+
+            // 灯芯：更白更窄，落到玻璃上才有一块像样的高光
+            hotCore
+                .fill(Color(hex: 0xFFF8E6).opacity(0.28))
+                .blur(radius: 5)
 
             // 打在玻璃上的光斑：中心正好压在框沿上，上下**对称**地加亮，
             // 所以不会在接缝处造出台阶；它给的是「光落在玻璃上」那一片白。
             Ellipse()
-                .fill(beamTint.opacity(0.22))
-                .frame(width: span * 0.86, height: 46)
+                .fill(beamTint.opacity(0.36))
+                .frame(width: span * 0.88, height: 56)
                 .blur(radius: 20)
                 .position(x: (landingFrom + landingTo) / 2, y: top)
 
-            // 灯口的高光团：压在按钮下沿，被按钮盖掉一半，读作「灯在发光」
+            // 灯口的晕：要落在按钮**下沿之外**才看得见——画在按钮里面会被按钮整个盖住。
             Circle()
-                .fill(Color(hex: 0xFFF0C2).opacity(0.55))
-                .frame(width: 24, height: 24)
-                .blur(radius: 9)
-                .position(x: apex.x, y: anchor.maxY - 4)
+                .fill(Color(hex: 0xFFF0C2).opacity(0.62))
+                .frame(width: 30, height: 30)
+                .blur(radius: 12)
+                .position(x: apex.x, y: anchor.maxY + 4)
 
             // 火花：灯口左侧三撇，随开灯淡入
             ForEach(0..<3, id: \.self) { index in
@@ -1304,36 +1324,6 @@ struct TorchBeamView: View {
         .blendMode(.screen)
     }
 
-    /// 框内的左右扫光：一条很宽的光带在镜片里往复走，超出部分被镜片圆角裁掉。
-    ///
-    /// 用 `TimelineView(.animation)` 而不是 `withAnimation(.repeatForever)`：后者在这层
-    /// （跟着偏好值不断重算的整屏坐标视图里）实测拿不到稳定相位，两帧截图完全没变化。
-    private var sweepBand: some View {
-        TimelineView(.animation(paused: reduceMotion)) { context in
-            let period: Double = 4.2
-            let phase = reduceMotion
-                ? 0.5
-                : 0.5 + 0.5 * sin(context.date.timeIntervalSinceReferenceDate * 2 * .pi / period)
-            ZStack {
-                Rectangle()
-                    .fill(Color(hex: 0xFFC978).opacity(0.30))
-                    .frame(width: max(lensRect.width * 0.46, 1), height: max(lensRect.height, 1))
-                    .blur(radius: 26)
-                // 一道细亮芯：真机相机画面比假背景亮得多，只给淡光带的话几乎看不出来。
-                Rectangle()
-                    .fill(Color(hex: 0xFFE3AE).opacity(0.34))
-                    .frame(width: 3, height: max(lensRect.height * 0.72, 1))
-                    .blur(radius: 6)
-            }
-                .offset(x: (phase - 0.5) * lensRect.width * 0.94)
-                .frame(width: max(lensRect.width, 1), height: max(lensRect.height, 1))
-                .clipShape(
-                    RoundedRectangle(cornerRadius: max(cornerRadius - 4, 8), style: .continuous)
-                )
-                .position(x: lensRect.midX, y: lensRect.midY)
-                .opacity(isLocked ? 0 : 1)
-        }
-    }
 }
 
 /// 整束光：灯口开一个小口，往下张开到取景框上沿，再穿过框沿按同一张角继续张开。
