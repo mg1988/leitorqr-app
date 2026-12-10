@@ -145,6 +145,9 @@ struct GlassCircleButton: View {
     /// 开启态的图标色。默认手电筒的暖黄；其他开关（如连续扫描）要传自己的颜色，
     /// 否则会被染成手电筒色，看起来像开错了开关。
     var onColor: Color = Theme.Palette.torch
+    /// 图标自身的转角。手电筒开着时 SF 的 `flashlight.*.fill` 灯头朝上，
+    /// 而光是往下打到取景框上的，不翻过来图标方向就和光效相反。
+    var iconRotation: Angle = .zero
     let action: () -> Void
 
     var body: some View {
@@ -154,6 +157,7 @@ struct GlassCircleButton: View {
                     .font(.system(size: 16, weight: .semibold))
                     .symbolRenderingMode(.hierarchical)
                     .foregroundStyle(isOn == true ? onColor : .white)
+                    .rotationEffect(iconRotation)
                     .frame(width: size, height: size)
                     // 命中区必须是**整块方形**，不能用内切圆：圆形只覆盖中间 ~78% 的面积，
                     // 贴着玻璃边缘按（视觉上仍是按钮）会直接穿透到背后的相机预览，
@@ -171,6 +175,7 @@ struct GlassCircleButton: View {
         }
         .buttonStyle(PressableButtonStyle(scale: 0.9))
         .glassSurface(.circle, tone: .dark, tint: tint)
+        .animation(Theme.Motion.snappy, value: iconRotation)
         .accessibilityLabel(accessibilityLabel)
         .accessibilityAddTraits(isOn == true ? [.isSelected] : [])
     }

@@ -533,6 +533,8 @@ struct ScannerView: View {
                         accessibilityLabel: L10n.Scanner.flashlight,
                         isOn: isTorchOn,
                         onColor: .white,
+                        // 灯头朝下：光往下打到取景框上，图标朝上就跟光效反着。
+                        iconRotation: .degrees(isTorchOn ? 180 : 0),
                         action: toggleTorch
                     )
                     .sensoryFeedback(.impact(weight: .light), trigger: isTorchOn)
@@ -1195,7 +1197,10 @@ struct TorchBeamView: View {
     var body: some View {
         ZStack {
             if isOn, anchor != .zero, lensRect != .zero {
-                beam
+                // 灯在摇摆：落点跟着在框的上沿左右扫，灯口不动。
+                TimelineView(.animation(paused: reduceMotion)) { context in
+                    beam(sway: reduceMotion ? 0 : sway(at: context.date))
+                }
                 sweepBand
             }
         }
@@ -1209,11 +1214,19 @@ struct TorchBeamView: View {
     /// UI 稿里这是一盏**有边界的聚光灯**：从灯口斜下，落在取景框右半边上沿，
     /// 框内那一段被镜片接着，于是框左上依然是暗的。早先 blur 给到 26、落地区间
     /// 从框中线起算，整束糊成一片雾，把背景从上到下都染暖了，看着像眩光而不是灯光。
-    private var beam: some View {
+    /// 摇摆量：落点平面上的横向位移（pt）。
+    ///
+    /// 整束光绕灯口左右摆，落点在框的上沿来回扫。用「把落点平移」而不是
+    /// `rotationEffect` 旋转整层：旋转会把裁进镜片的受光面一起转走，光斑就歪出框了。
+    private func sway(at date: Date) -> CGFloat {
+        22 * sin(date.timeIntervalSinceReferenceDate * 2 * .pi / 3.6)
+    }
+
+    private func beam(sway: CGFloat) -> some View {
         let apex = CGPoint(x: anchor.midX, y: anchor.maxY - 8)
         let landingTop = lensRect.minY + 10
         let span = lensRect.width * 0.40
-        let landingTo = lensRect.maxX + 4
+        let landingTo = lensRect.maxX - 2 + sway
         let landingFrom = landingTo - span
 
         return ZStack {
@@ -1303,10 +1316,17 @@ struct TorchBeamView: View {
             let phase = reduceMotion
                 ? 0.5
                 : 0.5 + 0.5 * sin(context.date.timeIntervalSinceReferenceDate * 2 * .pi / period)
-            Rectangle()
-                .fill(Color(hex: 0xFFC978).opacity(0.24))
-                .frame(width: max(lensRect.width * 0.46, 1), height: max(lensRect.height, 1))
-                .blur(radius: 26)
+            ZStack {
+                Rectangle()
+                    .fill(Color(hex: 0xFFC978).opacity(0.30))
+                    .frame(width: max(lensRect.width * 0.46, 1), height: max(lensRect.height, 1))
+                    .blur(radius: 26)
+                // 一道细亮芯：真机相机画面比假背景亮得多，只给淡光带的话几乎看不出来。
+                Rectangle()
+                    .fill(Color(hex: 0xFFE3AE).opacity(0.34))
+                    .frame(width: 3, height: max(lensRect.height * 0.72, 1))
+                    .blur(radius: 6)
+            }
                 .offset(x: (phase - 0.5) * lensRect.width * 0.94)
                 .frame(width: max(lensRect.width, 1), height: max(lensRect.height, 1))
                 .clipShape(
