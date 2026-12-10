@@ -115,7 +115,8 @@ enum BarcodeImageGenerator {
         kind: BarcodeKind,
         style: QRCodeStyle = QRCodeStyle(),
         logo: UIImage? = nil,
-        scale: CGFloat? = nil
+        scale: CGFloat? = nil,
+        includeOuterCanvas: Bool = true
     ) throws -> UIImage {
         let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { throw BarcodeGenerationError.emptyInput }
@@ -124,10 +125,30 @@ enum BarcodeImageGenerator {
         case .qr:
             // 二维码自己画：Core Image 出不了圆点、改不了颜色、也放不进图标。
             let base = try QRCodeRenderer.render(value: trimmed, style: style, logo: logo, scale: scale)
-            // 模板卡片在这一层合成，而不是在预览视图里叠 SwiftUI：
-            // 预览、存相册、分享、历史重画走的是同一个 render，天然一致。
-            guard let template = style.template else { return base }
-            return TemplateRenderer.compose(code: base, template: template)
+            guard includeOuterCanvas else { return base }
+            // Telegram 风格全屏氛围海报（支持预置壁纸主题 OR 自由颜色球 + 0~4 个背景表情组合）
+            if style.hasAmbientPoster {
+                let pair = style.resolvedCanvasPair
+                return TemplateRenderer.composePoster(
+                    code: base,
+                    canvasHex: pair.primary,
+                    canvasSecondaryHex: pair.secondary,
+                    cardHex: style.backgroundHex,
+                    foregroundHex: style.foregroundHex,
+                    emojis: style.resolvedBackgroundEmojis,
+                    cornerStyle: style.resolvedCardCorner,
+                    borderStyle: style.resolvedBorder
+                )
+            }
+            // 经典几何装饰模板
+            if let template = style.template {
+                return TemplateRenderer.compose(code: base, template: template)
+            }
+            // Qewie 风格带边框卡片
+            if style.resolvedBorder != .none {
+                return TemplateRenderer.composeStyledCard(code: base, style: style)
+            }
+            return base
         case .aztec, .pdf417, .code128:
             return try renderCoreImage(value: trimmed, kind: kind, style: style)
         case .ean13, .ean8, .code39:

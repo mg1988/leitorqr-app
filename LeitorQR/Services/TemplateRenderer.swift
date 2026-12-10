@@ -1078,4 +1078,241 @@ enum TemplateRenderer {
         ctx.addPath(path)
         ctx.strokePath()
     }
+
+    // MARK: - Telegram 风格全屏氛围主题海报合成
+
+    /// 把二维码合成进「Telegram 风格 Emoji 氛围海报卡」：
+    /// 柔和主题双色底 + 外圈错落分布的专属 Emoji 浮纹 + 带柔和投影的白卡 + 1:1 像素对齐的清晰二维码。
+    ///
+    /// 同样严守三条硬约束：
+    /// 1. 码图 1:1 贴入绝不缩放；
+    /// 2. 白卡四周留足 10% 浅色静区护城河，Emoji 只画在白卡外圈；
+    /// 3. 导出与全屏预览视觉 100% 一致（所见即所得）。
+    static func composeWallpaper(
+        code: UIImage,
+        theme: QRWallpaperTheme,
+        cornerStyle: QRCardCornerStyle = .extraRound,
+        borderStyle: QRBorderStyle = .none
+    ) -> UIImage {
+        composePoster(
+            code: code,
+            canvasHex: theme.canvasHex,
+            canvasSecondaryHex: theme.canvasSecondaryHex,
+            cardHex: theme.cardHex,
+            foregroundHex: theme.foregroundHex,
+            emojis: theme.emojis,
+            cornerStyle: cornerStyle,
+            borderStyle: borderStyle
+        )
+    }
+
+    /// 通用 Telegram 风格氛围海报合成：支持任意「颜色球 + 0~4 个自由多选表情 + 圆角/边框」组合。
+    static func composePoster(
+        code: UIImage,
+        canvasHex: UInt32,
+        canvasSecondaryHex: UInt32,
+        cardHex: UInt32,
+        foregroundHex: UInt32,
+        emojis: [String],
+        cornerStyle: QRCardCornerStyle = .extraRound,
+        borderStyle: QRBorderStyle = .none
+    ) -> UIImage {
+        let side = code.size.width
+        guard side > 0 else { return code }
+
+        let outer = side * 0.46
+        let canvasSide = side + outer * 2
+        let canvas = CGRect(x: 0, y: 0, width: canvasSide, height: canvasSide)
+
+        let cardPad = side * 0.09
+        let cardSide = side + cardPad * 2
+        let cardRect = CGRect(
+            x: (canvasSide - cardSide) / 2,
+            y: (canvasSide - cardSide) / 2,
+            width: cardSide,
+            height: cardSide
+        )
+        let cardRadius = cardSide * cornerStyle.exportRatio
+        let cardPath = UIBezierPath(roundedRect: cardRect, cornerRadius: cardRadius).cgPath
+
+        let format = UIGraphicsImageRendererFormat.default()
+        format.scale = code.scale > 0 ? code.scale : UIScreen.main.scale
+        format.opaque = true
+
+        return UIGraphicsImageRenderer(size: canvas.size, format: format).image { rendererContext in
+            let ctx = rendererContext.cgContext
+
+            // 1. 主题底色（柔和纵向微妙明暗，增强 Telegram 质感）
+            if let gradient = CGGradient(
+                colorsSpace: CGColorSpaceCreateDeviceRGB(),
+                colors: [
+                    UIColor(hex: canvasHex).cgColor,
+                    UIColor(hex: canvasSecondaryHex).cgColor
+                ] as CFArray,
+                locations: [0, 1]
+            ) {
+                ctx.drawLinearGradient(
+                    gradient,
+                    start: CGPoint(x: canvas.midX, y: canvas.minY),
+                    end: CGPoint(x: canvas.midX, y: canvas.maxY),
+                    options: []
+                )
+            } else {
+                UIColor(hex: canvasHex).setFill()
+                ctx.fill(canvas)
+            }
+
+            // 2. 外圈错落 Emoji 浮纹（严格裁在白卡之外，绝不遮挡二维码静区）
+            if !emojis.isEmpty {
+                ctx.saveGState()
+                let outside = UIBezierPath(rect: canvas)
+                outside.append(UIBezierPath(cgPath: cardPath))
+                outside.usesEvenOddFillRule = true
+                outside.addClip()
+
+                // 16 个精心排布的归一化坐标 (x, y, 尺寸比例, 旋转弧度, emoji 索引)
+                let spots: [(CGFloat, CGFloat, CGFloat, CGFloat, Int)] = [
+                    (0.10, 0.11, 0.068, -0.14, 0),
+                    (0.32, 0.08, 0.056,  0.10, 1),
+                    (0.54, 0.09, 0.072, -0.06, 2),
+                    (0.76, 0.08, 0.058,  0.12, 3),
+                    (0.91, 0.14, 0.064, -0.10, 0),
+                    (0.08, 0.34, 0.062,  0.12, 3),
+                    (0.92, 0.36, 0.066, -0.12, 1),
+                    (0.07, 0.56, 0.054, -0.10, 2),
+                    (0.93, 0.58, 0.058,  0.08, 0),
+                    (0.09, 0.77, 0.066,  0.10, 1),
+                    (0.91, 0.79, 0.064, -0.12, 3),
+                    (0.13, 0.92, 0.060, -0.08, 2),
+                    (0.35, 0.92, 0.070,  0.08, 0),
+                    (0.58, 0.91, 0.064, -0.10, 3),
+                    (0.79, 0.92, 0.058,  0.12, 1),
+                    (0.92, 0.92, 0.048, -0.06, 2)
+                ]
+
+                for (nx, ny, sizeScale, angle, emojiIdx) in spots {
+                    let emoji = emojis[emojiIdx % emojis.count]
+                    let fontSize = canvasSide * sizeScale
+                    let attrs: [NSAttributedString.Key: Any] = [.font: UIFont.systemFont(ofSize: fontSize)]
+                    let nsStr = emoji as NSString
+                    let strSize = nsStr.size(withAttributes: attrs)
+                    let center = CGPoint(x: nx * canvasSide, y: ny * canvasSide)
+
+                    ctx.saveGState()
+                    ctx.translateBy(x: center.x, y: center.y)
+                    ctx.rotate(by: angle)
+                    nsStr.draw(at: CGPoint(x: -strSize.width / 2, y: -strSize.height / 2), withAttributes: attrs)
+                    ctx.restoreGState()
+                }
+                ctx.restoreGState()
+            }
+
+            // 3. 居中白卡 + 柔和浮空投影
+            ctx.saveGState()
+            ctx.setShadow(
+                offset: CGSize(width: 0, height: side * 0.02),
+                blur: side * 0.055,
+                color: UIColor.black.withAlphaComponent(0.22).cgColor
+            )
+            UIColor(hex: cardHex).setFill()
+            ctx.addPath(cardPath)
+            ctx.fillPath()
+            ctx.restoreGState()
+
+            // 4. 卡片边框（遵循 Qewie Border 设置）
+            drawCardBorder(
+                path: cardPath,
+                style: borderStyle,
+                accent: UIColor(hex: foregroundHex),
+                side: side,
+                in: ctx
+            )
+
+            // 5. 1:1 贴入清晰二维码
+            code.draw(in: CGRect(
+                x: (canvasSide - side) / 2,
+                y: (canvasSide - side) / 2,
+                width: side,
+                height: side
+            ))
+        }
+    }
+
+    /// Qewie 风格纯色卡片合成：当用户选了自定义圆角或画框边框但没用壁纸时，
+    /// 导出时自动补一层柔和背景与圆角卡片框，让保存到相册的成品与屏幕预览一致。
+    static func composeStyledCard(code: UIImage, style: QRCodeStyle) -> UIImage {
+        let side = code.size.width
+        guard side > 0 else { return code }
+        let corner = style.resolvedCardCorner
+        let border = style.resolvedBorder
+
+        // 既没有边框又是默认纯白方形时直接返回素码
+        guard border != .none || corner != .sharp || style.backgroundHex != 0xFFFFFF else {
+            return code
+        }
+
+        let pad = side * 0.08
+        let total = side + pad * 2
+        let canvas = CGRect(x: 0, y: 0, width: total, height: total)
+        let cardRect = canvas.insetBy(dx: side * 0.03, dy: side * 0.03)
+        let cardPath = UIBezierPath(roundedRect: cardRect, cornerRadius: cardRect.width * corner.exportRatio).cgPath
+
+        let format = UIGraphicsImageRendererFormat.default()
+        format.scale = code.scale > 0 ? code.scale : UIScreen.main.scale
+        format.opaque = true
+
+        return UIGraphicsImageRenderer(size: canvas.size, format: format).image { context in
+            let ctx = context.cgContext
+            UIColor(hex: style.studioAmbientHex).setFill()
+            ctx.fill(canvas)
+
+            ctx.saveGState()
+            ctx.setShadow(
+                offset: CGSize(width: 0, height: side * 0.012),
+                blur: side * 0.032,
+                color: UIColor.black.withAlphaComponent(0.10).cgColor
+            )
+            UIColor(style.background).setFill()
+            ctx.addPath(cardPath)
+            ctx.fillPath()
+            ctx.restoreGState()
+
+            drawCardBorder(
+                path: cardPath,
+                style: border,
+                accent: UIColor(hex: style.resolvedEyeHex),
+                side: side,
+                in: ctx
+            )
+
+            ctx.saveGState()
+            ctx.addPath(cardPath)
+            ctx.clip()
+            code.draw(in: CGRect(x: pad, y: pad, width: side, height: side))
+            ctx.restoreGState()
+        }
+    }
+
+    private static func drawCardBorder(
+        path: CGPath,
+        style: QRBorderStyle,
+        accent: UIColor,
+        side: CGFloat,
+        in ctx: CGContext
+    ) {
+        switch style {
+        case .none:
+            break
+        case .subtle:
+            ctx.addPath(path)
+            ctx.setStrokeColor(accent.withAlphaComponent(0.28).cgColor)
+            ctx.setLineWidth(max(1.5, side * 0.008))
+            ctx.strokePath()
+        case .framed:
+            ctx.addPath(path)
+            ctx.setStrokeColor(accent.withAlphaComponent(0.85).cgColor)
+            ctx.setLineWidth(max(3.5, side * 0.022))
+            ctx.strokePath()
+        }
+    }
 }

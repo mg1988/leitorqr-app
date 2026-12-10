@@ -26,6 +26,9 @@ final class PaywallTriggerManager: ObservableObject {
 
     @Published var isPaywallPresented: Bool = false
     @Published var triggerReason: TriggerReason = .direct
+    /// 用户刚在制码工作室里设计的专属二维码预览图。
+    /// 当从制码页触发付费墙时，直接展示这张「用户亲手设计的码」而非通用示例，大幅提升解锁转化率。
+    @Published var pendingPreviewImage: UIImage? = nil
 
     private let defaults = UserDefaults.standard
 
@@ -82,11 +85,13 @@ final class PaywallTriggerManager: ObservableObject {
             break
         }
         isPaywallPresented = false
+        pendingPreviewImage = nil
     }
 
     /// 购买成功：只收起页面，不写「用户关闭」的冷却期。
     func dismissWithoutCooldown() {
         isPaywallPresented = false
+        pendingPreviewImage = nil
     }
 
     /// 订阅首次刷新完成时调用（RootTabView）。
@@ -193,7 +198,8 @@ final class PaywallTriggerManager: ObservableObject {
     }
 
     /// 触发功能锁（不受冷却期限制，因为是用户主动行为）
-    func triggerFeatureGate(_ featureName: String) {
+    func triggerFeatureGate(_ featureName: String, previewImage: UIImage? = nil) {
+        pendingPreviewImage = previewImage
         triggerReason = .featureGate(featureName)
         isPaywallPresented = true
     }

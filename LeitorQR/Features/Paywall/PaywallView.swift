@@ -62,10 +62,17 @@ struct PaywallView: View {
             // 用 maxHeight 而不是固定高度：小屏余量不足时自动压回去，4.7" 不受影响。
             Spacer(minLength: 0).frame(maxHeight: 96)
 
-            PaywallTemplateFan(isRevealed: appeared, reduceMotion: reduceMotion)
-                .frame(minHeight: 84, idealHeight: 132, maxHeight: 132)
-                .padding(.top, Theme.Spacing.xs)
-                .entrance(0, appeared: appeared, reduceMotion: reduceMotion)
+            Group {
+                if let customPreview = PaywallTriggerManager.shared.pendingPreviewImage {
+                    PaywallCustomCodeHero(image: customPreview, isRevealed: appeared, reduceMotion: reduceMotion)
+                        .frame(minHeight: 96, idealHeight: 146, maxHeight: 146)
+                } else {
+                    PaywallTemplateFan(isRevealed: appeared, reduceMotion: reduceMotion)
+                        .frame(minHeight: 84, idealHeight: 132, maxHeight: 132)
+                }
+            }
+            .padding(.top, Theme.Spacing.xs)
+            .entrance(0, appeared: appeared, reduceMotion: reduceMotion)
 
             heroHeader
                 .padding(.top, Theme.Spacing.m)
@@ -213,6 +220,9 @@ struct PaywallView: View {
         case .usageLimit:
             return L10n.Paywall.contextLimitTitle
         case .featureGate:
+            if PaywallTriggerManager.shared.pendingPreviewImage != nil {
+                return L10n.Paywall.contextCustomDesignTitle
+            }
             return L10n.Paywall.contextFeatureTitle
         case .onboarding:
             return L10n.Paywall.contextOnboardingTitle
@@ -231,6 +241,9 @@ struct PaywallView: View {
         case .usageLimit:
             return L10n.Paywall.contextLimitSubtitle
         case .featureGate:
+            if PaywallTriggerManager.shared.pendingPreviewImage != nil {
+                return L10n.Paywall.contextCustomDesignSubtitle
+            }
             return L10n.Paywall.contextFeatureSubtitle
         case .onboarding:
             return L10n.Paywall.contextOnboardingSubtitle
@@ -601,6 +614,53 @@ private struct PaywallTemplateFan: View {
         }.value
         PaywallTemplateCache.images.merge(rendered) { _, new in new }
         images = PaywallTemplateCache.images
+    }
+}
+
+/// 用户亲手设计的专属二维码展台：从制码工作室点保存/导出触发付费墙时直接呈现。
+private struct PaywallCustomCodeHero: View {
+    let image: UIImage
+    var isRevealed: Bool
+    var reduceMotion: Bool
+
+    var body: some View {
+        GeometryReader { proxy in
+            let side = min(proxy.size.height - 8, 138)
+            ZStack {
+                Image(uiImage: image)
+                    .resizable()
+                    .interpolation(.high)
+                    .scaledToFill()
+                    .frame(width: side, height: side)
+                    .clipShape(RoundedRectangle(cornerRadius: side * 0.18, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: side * 0.18, style: .continuous)
+                            .strokeBorder(Theme.Palette.primary.opacity(0.35), lineWidth: 1.5)
+                    )
+                    .shadow(color: Color.black.opacity(0.18), radius: 18, y: 10)
+                    .overlay(alignment: .topTrailing) {
+                        HStack(spacing: 3) {
+                            Image(systemName: "sparkles")
+                                .font(.system(size: 10, weight: .bold))
+                            Text(L10n.Paywall.proBadge)
+                                .font(.system(size: 10, weight: .heavy))
+                        }
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 4)
+                        .background(Capsule().fill(Theme.Palette.primaryFill))
+                        .shadow(color: Theme.Palette.primaryFill.opacity(0.35), radius: 6, y: 3)
+                        .offset(x: 8, y: -8)
+                    }
+                    .scaleEffect(isRevealed || reduceMotion ? 1 : 0.88)
+                    .animation(
+                        Theme.Motion.resolve(Theme.Motion.success, reduceMotion: reduceMotion).delay(0.06),
+                        value: isRevealed
+                    )
+            }
+            .frame(width: proxy.size.width, height: proxy.size.height)
+        }
+        .accessibilityHidden(true)
     }
 }
 

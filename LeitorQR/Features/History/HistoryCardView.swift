@@ -172,23 +172,64 @@ struct HistoryCardView: View {
     @ViewBuilder
     private var codeThumbnailPlatter: some View {
         if record.source == .generator, let kind = record.regenerableKind {
+            let style = record.savedStyle
             ZStack(alignment: .bottomTrailing) {
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .fill(Color.white)
+                if kind == .qr && style.hasAmbientPoster {
+                    // 氛围主题/自定义颜色球+表情：列表缩略图直接呈现渐变底色 + 角落小表情 + 居中迷你白卡，一眼认出自己的作品！
+                    let pair = style.resolvedCanvasPair
+                    let emojis = style.resolvedBackgroundEmojis
+                    ZStack {
+                        LinearGradient(
+                            colors: [Color(hex: pair.primary), Color(hex: pair.secondary)],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        )
+
+                        if let first = emojis.first {
+                            Text(first)
+                                .font(.system(size: 11))
+                                .offset(x: -17, y: -17)
+                        }
+                        if emojis.count > 1 {
+                            Text(emojis[1])
+                                .font(.system(size: 10))
+                                .offset(x: 17, y: -15)
+                        }
+
+                        RoundedRectangle(cornerRadius: 7, style: .continuous)
+                            .fill(style.background)
+                            .frame(width: 30, height: 30)
+                            .overlay {
+                                Image(systemName: "qrcode")
+                                    .font(.system(size: 17, weight: .semibold))
+                                    .foregroundStyle(style.foreground)
+                            }
+                            .shadow(color: .black.opacity(0.18), radius: 3, y: 1.5)
+                    }
+                    .frame(width: 56, height: 56)
+                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                     .overlay(
                         RoundedRectangle(cornerRadius: 14, style: .continuous)
-                            .strokeBorder(Theme.Palette.border.opacity(0.6), lineWidth: 0.8)
+                            .strokeBorder(Color.white.opacity(0.22), lineWidth: 0.8)
                     )
+                } else {
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .fill(kind == .qr ? style.background : Color.white)
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                .strokeBorder(Theme.Palette.border.opacity(0.6), lineWidth: 0.8)
+                        )
 
-                BarcodeThumbnail(
-                    value: record.rawValue,
-                    kind: kind,
-                    style: record.savedStyle,
-                    logo: record.savedLogo,
-                    cacheID: record.id.uuidString,
-                    side: 48
-                )
-                .padding(4)
+                    BarcodeThumbnail(
+                        value: record.rawValue,
+                        kind: kind,
+                        style: style,
+                        logo: record.savedLogo,
+                        cacheID: record.id.uuidString,
+                        side: 48
+                    )
+                    .padding(4)
+                }
 
                 Image(systemName: record.contentType.icon)
                     .font(.system(size: 8, weight: .bold))

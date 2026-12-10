@@ -68,6 +68,7 @@ struct CodeTemplate: Identifiable, Equatable {
         next.backgroundHex = backgroundHex
         next.dotShape = dotShape
         next.templateID = id
+        next.wallpaperID = nil
         // 模板有自己的配色：定位角跟随模板前景色，不沿用上一个精选样式的强调色。
         next.eyeHex = nil
         next.eyeBallHex = nil

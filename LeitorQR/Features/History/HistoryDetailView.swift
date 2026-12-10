@@ -10,7 +10,11 @@ struct HistoryDetailView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.dismiss) private var dismiss
     @State private var noteText = ""
+    /// 供保存/分享用的完整成品图（含氛围海报或模板外框）。
     @State private var codeImage: UIImage?
+    /// 供动态舞台卡片与全屏出示用的纯净码图（不重复套外框）。
+    @State private var stageCodeImage: UIImage?
+    @State private var isShowcasing = false
     @State private var didSavePhoto = false
     @State private var message: String?
     @State private var showDeleteConfirm = false
@@ -90,6 +94,27 @@ struct HistoryDetailView: View {
         .onAppear {
             noteText = record.note ?? ""
             codeImage = record.regeneratedImage
+            if let kind = record.regenerableKind {
+                let style = record.savedStyle
+                let includeOuter = (style.template != nil)
+                stageCodeImage = try? BarcodeImageGenerator.render(
+                    value: record.rawValue,
+                    kind: kind,
+                    style: style,
+                    logo: record.savedLogo,
+                    includeOuterCanvas: includeOuter
+                )
+            }
+        }
+        .fullScreenCover(isPresented: $isShowcasing) {
+            if let img = stageCodeImage ?? codeImage, let kind = record.regenerableKind {
+                StudioQRShowcaseView(
+                    image: img,
+                    style: record.savedStyle,
+                    kind: kind,
+                    caption: record.trimmedNote ?? record.displayTitle
+                )
+            }
         }
         .onDisappear {
             noteSaveTask?.cancel()
@@ -103,16 +128,83 @@ struct HistoryDetailView: View {
     @ViewBuilder
     private var codeCard: some View {
         if let codeImage {
-            VStack(alignment: .leading, spacing: Theme.Spacing.s) {
-                sectionTitle(L10n.History.codeTitle)
+            let style = record.savedStyle
+            let kind = record.regenerableKind ?? .qr
+            let showLivePoster = (kind == .qr && style.hasAmbientPoster && style.template == nil)
 
-                Image(uiImage: codeImage)
-                    .interpolation(.none)
-                    .resizable()
-                    .scaledToFit()
-                    .frame(maxWidth: record.barcodeFormat?.isTwoDimensional == false ? .infinity : 220)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 8)
+            VStack(alignment: .leading, spacing: Theme.Spacing.s) {
+                if showLivePoster, let stageImg = stageCodeImage {
+                    // 完整还原 Telegram 动态背景表情 + 悬浮圆角白卡！轻点直接全屏高亮出示。
+                    Button {
+                        isShowcasing = true
+                    } label: {
+                        ZStack {
+                            QRWallpaperCanvasView(style: style, ignoresSafeAreaEdges: false)
+
+                            let cardCorner = style.resolvedCardCorner.previewRadius * 0.78
+                            let cardShape = RoundedRectangle(cornerRadius: cardCorner, style: .continuous)
+                            ZStack {
+                                cardShape.fill(style.background)
+                                Image(uiImage: stageImg)
+                                    .interpolation(.none)
+                                    .resizable()
+                                    .scaledToFit()
+                                    .padding(14)
+                                    .clipShape(cardShape)
+                            }
+                            .aspectRatio(1, contentMode: .fit)
+                            .frame(width: 206, height: 206)
+                            .clipShape(cardShape)
+                            .overlay {
+                                switch style.resolvedBorder {
+                                case .none:
+                                    EmptyView()
+                                case .subtle:
+                                    cardShape.strokeBorder(Color(hex: style.resolvedEyeHex).opacity(0.32), lineWidth: 2)
+                                case .framed:
+                                    cardShape.strokeBorder(Color(hex: style.resolvedEyeHex).opacity(0.88), lineWidth: 4.5)
+                                }
+                            }
+                            .shadow(color: .black.opacity(0.24), radius: 22, y: 12)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 320)
+                        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+                        .overlay(alignment: .bottomTrailing) {
+                            HStack(spacing: 5) {
+                                Image(systemName: "arrow.up.left.and.arrow.down.right")
+                                    .font(.system(size: 11, weight: .bold))
+                                Text(L10n.Create.present)
+                                    .font(.system(size: 12, weight: .semibold))
+                            }
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 11)
+                            .padding(.vertical, 6)
+                            .background(Color.black.opacity(0.38), in: Capsule())
+                            .overlay(Capsule().strokeBorder(Color.white.opacity(0.18), lineWidth: 0.7))
+                            .padding(12)
+                        }
+                    }
+                    .buttonStyle(PressableButtonStyle(scale: 0.98))
+                    .accessibilityLabel(L10n.Create.present)
+                } else {
+                    sectionTitle(L10n.History.codeTitle)
+
+                    Button {
+                        isShowcasing = true
+                    } label: {
+                        Image(uiImage: codeImage)
+                            .interpolation(.none)
+                            .resizable()
+                            .scaledToFit()
+                            .frame(maxWidth: record.barcodeFormat?.isTwoDimensional == false ? .infinity : 220)
+                            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 8)
+                    }
+                    .buttonStyle(PressableButtonStyle(scale: 0.98))
+                    .accessibilityLabel(L10n.Create.present)
+                }
 
                 HStack(spacing: Theme.Spacing.s) {
                     Button {

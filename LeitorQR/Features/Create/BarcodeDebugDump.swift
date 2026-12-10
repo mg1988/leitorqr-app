@@ -44,7 +44,55 @@ enum BarcodeDebugDump {
         guard dumpAll else { return }
         dumpStyled(into: dir)
         dumpTemplates(into: dir)
+        dumpNewStudioStyles(into: dir)
         NSLog("BARCODE_DUMP %@", dir.path)
+    }
+
+    /// 验收所有新增 Qewie 码点/码眼、Telegram Emoji 中心徽章以及 9 款氛围壁纸海报的真实可扫性。
+    @MainActor
+    private static func dumpNewStudioStyles(into dir: URL) {
+        let value = "https://exemplo.pt"
+
+        for shape in [DotShape.fluid, .horizontalBars, .diamond] {
+            var style = QRCodeStyle()
+            style.dotShape = shape
+            if let img = try? BarcodeImageGenerator.render(value: value, kind: .qr, style: style),
+               let data = img.pngData() {
+                try? data.write(to: dir.appendingPathComponent("new_dot_\(shape.rawValue).png"))
+            }
+        }
+
+        for eye in [EyeShape.cross, .diamond, .sparkle] {
+            var style = QRCodeStyle()
+            style.dotShape = .fluid
+            style.eyeShape = eye
+            style.eyeBallShape = eye
+            if let img = try? BarcodeImageGenerator.render(value: value, kind: .qr, style: style),
+               let data = img.pngData() {
+                try? data.write(to: dir.appendingPathComponent("new_eye_\(eye.rawValue).png"))
+            }
+        }
+
+        var emojiBadge = QRCodeStyle()
+        emojiBadge.dotShape = .fluid
+        emojiBadge.logoSource = .emoji
+        emojiBadge.centerEmoji = "🚀"
+        emojiBadge.badgeShape = .circle
+        if let img = try? BarcodeImageGenerator.render(value: value, kind: .qr, style: emojiBadge),
+           let data = img.pngData() {
+            try? data.write(to: dir.appendingPathComponent("new_emoji_badge.png"))
+        }
+
+        for theme in QRWallpaperTheme.all {
+            var style = theme.applying(to: QRCodeStyle())
+            style.logoSource = .emoji
+            style.centerEmoji = theme.defaultCenterEmoji
+            if let img = try? BarcodeImageGenerator.render(value: value, kind: .qr, style: style),
+               let data = img.pngData() {
+                let short = theme.id.replacingOccurrences(of: "-", with: "_")
+                try? data.write(to: dir.appendingPathComponent("new_wallpaper_\(short).png"))
+            }
+        }
     }
 
     /// `LEITORQR_DUMP_WIFI=1`：按「内容长度 × 码点形状」铺一组 Wi-Fi 负载。

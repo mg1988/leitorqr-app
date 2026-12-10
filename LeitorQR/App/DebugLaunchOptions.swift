@@ -201,6 +201,16 @@ enum DebugLaunchOptions {
         ProcessInfo.processInfo.environment["LEITORQR_TEMPLATE"]
     }
 
+    /// `LEITORQR_WALLPAPER=amber-pets` 预选 Telegram 氛围壁纸主题，用于截图验收。
+    static var wallpaperID: String? {
+        ProcessInfo.processInfo.environment["LEITORQR_WALLPAPER"]
+    }
+
+    /// `LEITORQR_STUDIO_SHEET=themes|emojiLogo|customize` 进入工作室后直接展开对应面板，用于截图验收。
+    static var studioSheet: String? {
+        ProcessInfo.processInfo.environment["LEITORQR_STUDIO_SHEET"]
+    }
+
     /// 用静态画面冒充摄像头预览，模拟器没有摄像头时也能验收扫描页的玻璃控件。
     /// 只影响渲染分支，不触碰 AVFoundation。
     static var fakeCamera: Bool {

@@ -835,6 +835,9 @@ struct CodeStyleSheet: View {
             SlashCircleMark(size: 18)
         case .brand:
             BadgeAppMark(size: 18)
+        case .emoji:
+            Image(systemName: "face.smiling")
+                .font(.system(size: 16, weight: .semibold))
         case .custom:
             PhotoMark(size: 18)
         }
@@ -977,11 +980,11 @@ private struct DotShapeSample: View {
 
     var body: some View {
         switch shape {
-        case .fluid:
+        case .fluid, .horizontalBars:
             // 横向连成一片的三行
             VStack(spacing: gap) {
                 ForEach(0..<3, id: \.self) { _ in
-                    Capsule().fill(color).frame(width: side * 4 + gap * 3, height: side)
+                    Capsule().fill(color).frame(width: side * 4 + gap * 3, height: side * (shape == .horizontalBars ? 0.78 : 1))
                 }
             }
         case .bars:
@@ -1013,7 +1016,7 @@ private struct DotShapeSample: View {
             RoundedRectangle(cornerRadius: side * 0.3, style: .continuous)
                 .fill(color)
                 .frame(width: side, height: side)
-        case .circle, .fluid, .bars:
+        case .circle, .fluid, .bars, .horizontalBars:
             Circle().fill(color).frame(width: side, height: side)
         case .dots:
             Circle().fill(color).frame(width: side * 0.72, height: side * 0.72)
@@ -1028,6 +1031,12 @@ private struct DotShapeSample: View {
             )
             .fill(color)
             .frame(width: side, height: side)
+        case .diamond:
+            Rectangle()
+                .fill(color)
+                .frame(width: side * 0.72, height: side * 0.72)
+                .rotationEffect(.degrees(45))
+                .frame(width: side, height: side)
         }
     }
 }
@@ -1053,10 +1062,12 @@ private struct EyeShapeSample: View {
         switch shape {
         case .square:
             return AnyShape(Rectangle())
-        case .rounded:
+        case .rounded, .cross, .sparkle:
             return AnyShape(RoundedRectangle(cornerRadius: 6 * scale, style: .continuous))
         case .circle:
             return AnyShape(Circle())
+        case .diamond:
+            return AnyShape(RoundedRectangle(cornerRadius: 3 * scale, style: .continuous))
         case .drop:
             return AnyShape(UnevenRoundedRectangle(
                 topLeadingRadius: 9 * scale,

@@ -110,9 +110,15 @@ enum HistoryCategoryFilter: String, CaseIterable, Identifiable {
         case .all:
             return true
         case .qr:
-            return record.barcodeFormat?.isTwoDimensional ?? true
+            if let format = record.barcodeFormat {
+                return format.isTwoDimensional
+            }
+            return record.contentType != .barcode
         case .barcode:
-            return record.barcodeFormat?.isTwoDimensional == false
+            if let format = record.barcodeFormat {
+                return !format.isTwoDimensional
+            }
+            return record.contentType == .barcode
         case .website:
             return record.contentType == .url
         case .wifi:

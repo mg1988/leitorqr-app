@@ -17,6 +17,11 @@ struct BarcodeThumbnail: View {
 
     @State private var image: UIImage?
 
+    /// 任何会影响渲染结果的输入变化时，都必须刷新缩略图（避免复用槽位时残留上一条记录的旧图）。
+    private var renderKey: String {
+        "\(cacheID)|\(kind.rawValue)|\(Int(side))|\(value)|\(style.foregroundHex)|\(style.backgroundHex)|\(style.dotShape.rawValue)|\(style.templateID ?? "")|\(style.ambientCanvasHex.map(String.init) ?? "")|\(logo != nil)"
+    }
+
     var body: some View {
         Group {
             if let image {
@@ -40,11 +45,13 @@ struct BarcodeThumbnail: View {
         }
         .frame(width: side, height: side)
         .onAppear(perform: load)
+        .onChange(of: renderKey) { _, _ in
+            load()
+        }
         .accessibilityHidden(true)
     }
 
     private func load() {
-        guard image == nil else { return }
         image = BarcodeThumbnailCache.image(
             value: value,
             kind: kind,

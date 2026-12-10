@@ -435,6 +435,53 @@ enum L10n {
         static var showcaseHint: String { LanguageManager.localized("create.showcase.hint", comment: "Toque para fechar · brilho no máximo para facilitar a leitura") }
         static var previewTapToShow: String { LanguageManager.localized("create.preview.tapToShow", comment: "Toque para mostrar") }
         static var styleProHint: String { LanguageManager.localized("create.style.proHint", comment: "Pode pré-visualizar estilos PRO; o desbloqueio só é pedido ao guardar ou partilhar.") }
+        static var proSaveBanner: String { LanguageManager.localized("create.pro.saveBanner", comment: "Desbloqueie o PRO para guardar este design") }
+
+        // 新版 Telegram / Qewie 工作室
+        static var scanQR: String { LanguageManager.localized("create.scanQR", comment: "Ler QR") }
+        static var shuffle: String { LanguageManager.localized("create.shuffle", comment: "Aleatório") }
+        static var editContent: String { LanguageManager.localized("create.editContent", comment: "Editar conteúdo") }
+        static var copyImage: String { LanguageManager.localized("create.copyImage", comment: "Copiar imagem") }
+        static var copiedImage: String { LanguageManager.localized("create.copiedImage", comment: "Imagem QR copiada") }
+        static var dockThemes: String { LanguageManager.localized("create.dock.themes", comment: "Temas") }
+        static var dockEmoji: String { LanguageManager.localized("create.dock.emoji", comment: "Ícone e Emoji") }
+        static var dockStyle: String { LanguageManager.localized("create.dock.style", comment: "Personalizar") }
+        static var sectionWallpapers: String { LanguageManager.localized("create.section.wallpapers", comment: "Temas de fundo") }
+        static var sectionCorners: String { LanguageManager.localized("create.section.corners", comment: "Cantos do cartão") }
+        static var sectionBorder: String { LanguageManager.localized("create.section.border", comment: "Moldura") }
+        static var sectionBadgeStyle: String { LanguageManager.localized("create.section.badgeStyle", comment: "Emblema central") }
+        static var cornerSharp: String { LanguageManager.localized("create.corner.sharp", comment: "Reto") }
+        static var cornerRound: String { LanguageManager.localized("create.corner.round", comment: "Arredondado") }
+        static var cornerExtraRound: String { LanguageManager.localized("create.corner.extraRound", comment: "Extra") }
+        static var borderNone: String { LanguageManager.localized("create.border.none", comment: "Sem") }
+        static var borderSubtle: String { LanguageManager.localized("create.border.subtle", comment: "Fina") }
+        static var borderFramed: String { LanguageManager.localized("create.border.framed", comment: "Moldura") }
+        static var badgeCircle: String { LanguageManager.localized("create.badge.circle", comment: "Círculo") }
+        static var badgeRounded: String { LanguageManager.localized("create.badge.rounded", comment: "Quadrado") }
+        static var logoEmoji: String { LanguageManager.localized("create.logo.emoji", comment: "Emoji") }
+        static var shapeHorizontalBars: String { LanguageManager.localized("create.shape.horizontalBars", comment: "Linhas") }
+        static var shapeDiamond: String { LanguageManager.localized("create.shape.diamond", comment: "Losango") }
+        static var eyeCross: String { LanguageManager.localized("create.eye.cross", comment: "Cruz") }
+        static var eyeDiamond: String { LanguageManager.localized("create.eye.diamond", comment: "Losango") }
+        static var eyeSparkle: String { LanguageManager.localized("create.eye.sparkle", comment: "Brilho") }
+        static var wallpaperNone: String { LanguageManager.localized("create.wallpaper.none", comment: "Limpo") }
+        static var wallpaperAmberPets: String { LanguageManager.localized("create.wallpaper.amberPets", comment: "Âmbar") }
+        static var wallpaperOceanWave: String { LanguageManager.localized("create.wallpaper.oceanWave", comment: "Oceano") }
+        static var wallpaperSakuraLove: String { LanguageManager.localized("create.wallpaper.sakuraLove", comment: "Sakura") }
+        static var wallpaperMatchaLeaf: String { LanguageManager.localized("create.wallpaper.matchaLeaf", comment: "Matcha") }
+        static var wallpaperLavenderDream: String { LanguageManager.localized("create.wallpaper.lavenderDream", comment: "Lavanda") }
+        static var wallpaperSunsetVibes: String { LanguageManager.localized("create.wallpaper.sunsetVibes", comment: "Pôr do sol") }
+        static var wallpaperMidnightCosmic: String { LanguageManager.localized("create.wallpaper.midnightCosmic", comment: "Cósmico") }
+        static var wallpaperCoffeeMinimal: String { LanguageManager.localized("create.wallpaper.coffeeMinimal", comment: "Mocha") }
+        static var wallpaperNeonCyber: String { LanguageManager.localized("create.wallpaper.neonCyber", comment: "Ciber") }
+        static var sheetColors: String { LanguageManager.localized("create.sheet.colors", comment: "Cores") }
+        static var sheetBgEmojis: String { LanguageManager.localized("create.sheet.bgEmojis", comment: "Fundo") }
+        static var sheetMyStyles: String { LanguageManager.localized("create.sheet.myStyles", comment: "Salvos") }
+        static var sheetSavedStyle: String { LanguageManager.localized("create.sheet.savedStyle", comment: "Estilo salvo") }
+        static var sheetSaveCurrentStyle: String { LanguageManager.localized("create.sheet.saveCurrentStyle", comment: "Salvar estilo atual") }
+        static var sheetEmojiLimitHint: String { LanguageManager.localized("create.sheet.emojiLimitHint", comment: "Escolha até 4 emojis") }
+        static var sheetClearEmojis: String { LanguageManager.localized("create.sheet.clearEmojis", comment: "Limpar") }
+        static var sheetCardStyle: String { LanguageManager.localized("create.sheet.cardStyle", comment: "Cartão") }
 
         // 中心图标来源
         static var logoNone: String { LanguageManager.localized("create.logo.none", comment: "Sem ícone") }
@@ -639,6 +686,19 @@ enum L10n {
             String(format: LanguageManager.localized("history.select.deleteMessage", comment: "Aviso de eliminação múltipla"), count)
         }
 
+        // 3D 旋转展架（Postcard Rack）
+        static var rackViewRack: String { LanguageManager.localized("history.rack.viewRack", comment: "Estante 3D") }
+        static var rackViewList: String { LanguageManager.localized("history.rack.viewList", comment: "Lista") }
+        static func rackSideStatus(count: Int, side: Int, totalSides: Int) -> String {
+            String(format: LanguageManager.localized("history.rack.sideStatus", comment: "N códigos · lado X de Y"), count, side, totalSides)
+        }
+        static var rackFront: String { LanguageManager.localized("history.rack.front", comment: "frente") }
+        static var rackBack: String { LanguageManager.localized("history.rack.back", comment: "verso") }
+        static var rackPutBack: String { LanguageManager.localized("history.rack.putBack", comment: "Colocar de volta") }
+        static var rackTapToFlip: String { LanguageManager.localized("history.rack.tapToFlip", comment: "Toque para virar") }
+        static var rackDragToSpin: String { LanguageManager.localized("history.rack.dragToSpin", comment: "Arraste para girar") }
+        static var rackMoreDetails: String { LanguageManager.localized("history.rack.moreDetails", comment: "Detalhes completos") }
+
         // 导入与导出
         static var exportTitle: String { LanguageManager.localized("history.export.title", comment: "Exportar histórico") }
         static var importTitle: String { LanguageManager.localized("history.import.title", comment: "Importar de ficheiro") }
@@ -795,6 +855,8 @@ enum L10n {
         static var contextLimitSubtitle: String { LanguageManager.localized("paywall.context.limit.subtitle", comment: "Subtítulo histórico cheio") }
         static var contextFeatureTitle: String { LanguageManager.localized("paywall.context.feature.title", comment: "Título contextual funcionalidade bloqueada") }
         static var contextFeatureSubtitle: String { LanguageManager.localized("paywall.context.feature.subtitle", comment: "Subtítulo funcionalidade bloqueada") }
+        static var contextCustomDesignTitle: String { LanguageManager.localized("paywall.context.customDesignTitle", comment: "Guarde o seu código QR exclusivo") }
+        static var contextCustomDesignSubtitle: String { LanguageManager.localized("paywall.context.customDesignSubtitle", comment: "Subtítulo contextual design personalizado") }
         static var contextOnboardingTitle: String { LanguageManager.localized("paywall.context.onboarding.title", comment: "Título contextual (após a introdução)") }
         static var contextOnboardingSubtitle: String { LanguageManager.localized("paywall.context.onboarding.subtitle", comment: "Subtítulo contextual (após a introdução)") }
         static var unlockedTitle: String { LanguageManager.localized("paywall.unlocked.title", comment: "Título quando já é Premium") }
