@@ -1209,11 +1209,6 @@ struct TorchBeamView: View {
         .allowsHitTesting(false)
     }
 
-    /// 锥体 + 灯口高光 + 几粒黄色火花。
-    ///
-    /// UI 稿里这是一盏**有边界的聚光灯**：从灯口斜下，落在取景框右半边上沿，
-    /// 框内那一段被镜片接着，于是框左上依然是暗的。早先 blur 给到 26、落地区间
-    /// 从框中线起算，整束糊成一片雾，把背景从上到下都染暖了，看着像眩光而不是灯光。
     /// 摇摆量：落点平面上的横向位移（pt）。
     ///
     /// 整束光绕灯口左右摆，落点在框的上沿来回扫。用「把落点平移」而不是
@@ -1222,6 +1217,11 @@ struct TorchBeamView: View {
         22 * sin(date.timeIntervalSinceReferenceDate * 2 * .pi / 3.6)
     }
 
+    /// 锥体 + 灯口高光 + 几粒黄色火花。
+    ///
+    /// UI 稿里这是一盏**有边界的聚光灯**：从灯口斜下，落在取景框右半边上沿，
+    /// 框内那一段被镜片接着，于是框左上依然是暗的。早先 blur 给到 26、落地区间
+    /// 从框中线起算，整束糊成一片雾，把背景从上到下都染暖了，看着像眩光而不是灯光。
     private func beam(sway: CGFloat) -> some View {
         let apex = CGPoint(x: anchor.midX, y: anchor.maxY - 8)
         let landingTop = lensRect.minY + 10
@@ -1260,8 +1260,8 @@ struct TorchBeamView: View {
                 .blur(radius: 9)
                 .position(x: landingTo - span * 0.34, y: landingTop)
 
-            // 框内受光：镜片接着灯光的那一小片，裁在圆角里，光才不会漏到框外。
-            insideWash(span: span, landingTo: landingTo)
+            // 框内扩散：镜片接着这束光、并让它按同样的张角继续散开的那一段。
+            insideSpill(from: landingFrom, to: landingTo, top: lensRect.minY + 2)
 
             // 灯口的高光团
             Circle()
@@ -1286,22 +1286,56 @@ struct TorchBeamView: View {
         .blendMode(.screen)
     }
 
-    /// 镜片内侧的受光面：一个贴着框右上角的光团，裁剪进圆角，不外溢。
+    /// 框内扩散：**同一束光**穿过框沿后按同样的张角继续散开的那一段。
     ///
-    /// 坐标要**相对镜片**：先在一个镜片大小的容器里用 `offset` 摆好，再整体
-    /// `position` 到取景框中心。直接用整屏坐标 `position` 会被镜片容器裁掉。
-    private func insideWash(span: CGFloat, landingTo: CGFloat) -> some View {
-        ZStack {
-            Ellipse()
-                .fill(beamTint.opacity(0.20))
-                .frame(width: span * 1.04, height: max(lensRect.height * 0.70, 1))
-                .blur(radius: 34)
-                .offset(
-                    x: (landingTo - span * 0.34) - lensRect.midX,
-                    y: (lensRect.minY + 44) - lensRect.midY
+    /// 早先这里是一块定尺寸的椭圆跟着落点平移，看着像镜片上贴了张光斑、跟外面的
+    /// 锥体没有关系——外面越散它不散。现在用和锥体一致的张角往下延，左右边界
+    /// 随落点一起走，光才「跟着光束扩散」。仍裁进圆角，不会漏到框外。
+    ///
+    /// 坐标要**相对镜片**：容器原点是镜片左上角，而形状按整屏坐标算，这里先减掉偏移。
+    /// 直接给整屏坐标再 `position`，光斑会被镜片容器裁没。
+    private func insideSpill(from: CGFloat, to: CGFloat, top: CGFloat) -> some View {
+        let dx = lensRect.minX
+        let dy = lensRect.minY
+        let h = max(lensRect.height, 1)
+        let width = to - from
+        // 张角直接取自锥体：落地区间半宽 ÷ 灯口到落点的落差。
+        let tanAngle = (width / 2) / max(lensRect.minY - anchor.maxY, 1)
+
+        // 三段同心扇叠出衰减：越往下越暗、越散。项目禁用渐变，只能靠同色多层叠加，
+        // 和激光线、光锥是同一套手法。单层的话整块是均匀的暖雾，读不出「张开」。
+        let layers: [(depth: CGFloat, alpha: Double, blur: CGFloat)] = [
+            (h * 0.26, 0.18, 12),
+            (h * 0.46, 0.13, 20),
+            (h * 0.66, 0.085, 28)
+        ]
+
+        return ZStack {
+            ForEach(0..<layers.count, id: \.self) { index in
+                let layer = layers[index]
+                TorchFan(
+                    from: from - dx,
+                    to: to - dx,
+                    top: top - dy,
+                    depth: layer.depth,
+                    spread: layer.depth * tanAngle * 0.9
                 )
+                .fill(beamTint.opacity(layer.alpha))
+                .blur(radius: layer.blur)
+            }
+
+            // 灯芯那一段（靠右）：镜片上最亮的落点，给「光从这一侧进来」一个方向。
+            TorchFan(
+                from: from + width * 0.34 - dx,
+                to: to - dx,
+                top: top - dy,
+                depth: h * 0.32,
+                spread: h * 0.32 * tanAngle * 0.5
+            )
+            .fill(beamTint.opacity(0.16))
+            .blur(radius: 10)
         }
-        .frame(width: max(lensRect.width, 1), height: max(lensRect.height, 1))
+        .frame(width: max(lensRect.width, 1), height: h)
         .clipShape(RoundedRectangle(cornerRadius: max(cornerRadius - 4, 8), style: .continuous))
         .position(x: lensRect.midX, y: lensRect.midY)
     }
@@ -1352,6 +1386,26 @@ struct TorchCone: Shape {
         path.addLine(to: CGPoint(x: apex.x + halfWidth, y: apex.y))
         path.addLine(to: CGPoint(x: to, y: top))
         path.addLine(to: CGPoint(x: from, y: top))
+        path.closeSubpath()
+        return path
+    }
+}
+
+/// 光束进镜片后的扩散扇：上沿接住落地区间，往镜片里越走越宽。
+/// 张角和外面的锥体一致，这一段才像是「同一束光接着往下走」，而不是另贴一块光斑。
+struct TorchFan: Shape {
+    var from: CGFloat
+    var to: CGFloat
+    var top: CGFloat
+    var depth: CGFloat
+    var spread: CGFloat
+
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        path.move(to: CGPoint(x: from, y: top))
+        path.addLine(to: CGPoint(x: to, y: top))
+        path.addLine(to: CGPoint(x: to + spread, y: top + depth))
+        path.addLine(to: CGPoint(x: from - spread, y: top + depth))
         path.closeSubpath()
         return path
     }
