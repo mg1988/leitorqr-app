@@ -35,6 +35,12 @@ enum QRCodeRenderer {
         let hasEmojiBadge = style.logoSource == .emoji
         let hasCenterBadge = hasEmojiBadge || logo != nil
 
+        // 中心徽章（品牌图标 / 表情）在密码上会让整枚码扫不出来。
+        // 居中挖洞会连着中心附近的 alignment pattern 一起吃：实测 435 字节起
+        // （版本 17+）带徽章的码 Vision 全解不出，去掉徽章就正常。
+        // 可扫性优先：密码不画徽章，短码照旧。
+        let badgeSafe = count < 60
+
         // scale 为 nil 时跟屏幕走（成品 / 分享）；缩略图传小一点的倍数，省时省内存。
         let format = UIGraphicsImageRendererFormat.default()
         if let scale { format.scale = scale }
@@ -46,7 +52,7 @@ enum QRCodeRenderer {
 
             // 有中心图标/表情时，底下的码点直接不画（而不是画完再盖一块），液态 / 横条 / 书法形的边缘才干净。
             // 纠错级别 H，挖掉 ~5% 面积完全没问题。
-            let hole: CGRect? = hasCenterBadge
+            let hole: CGRect? = (hasCenterBadge && badgeSafe)
                 ? logoFrame(side: side).insetBy(dx: -moduleSize * 0.35, dy: -moduleSize * 0.35)
                 : nil
 
@@ -62,7 +68,7 @@ enum QRCodeRenderer {
                 in: ctx
             )
 
-            if hasEmojiBadge {
+            if hasEmojiBadge, badgeSafe {
                 drawEmojiBadge(
                     style.resolvedCenterEmoji,
                     side: side,
@@ -71,7 +77,7 @@ enum QRCodeRenderer {
                     background: background,
                     in: ctx
                 )
-            } else if let logo {
+            } else if let logo, badgeSafe {
                 drawLogo(
                     logo,
                     side: side,
@@ -216,7 +222,10 @@ enum QRCodeRenderer {
                 case .circle:
                     ctx.fillEllipse(in: cell.insetBy(dx: gap, dy: gap))
                 case .dots:
-                    ctx.fillEllipse(in: cell.insetBy(dx: m * 0.1, dy: m * 0.1))
+                    // 0.92 而不是 0.8：实测 0.8 的"小圆点"墨量只有 0.19（对比实心 0.29），
+                    // Vision 在 8 种码眼里有 7 种解不出来。点可以小，但不能小到解码器
+                    // 认不出这是一整块暗区。
+                    ctx.fillEllipse(in: cell.insetBy(dx: m * 0.04, dy: m * 0.04))
                 case .fluid:
                     let r = m / 2
                     ctx.addPath(cornerPath(
@@ -253,9 +262,14 @@ enum QRCodeRenderer {
                     ))
                     ctx.fillPath()
                 case .diamond:
-                    // 菱格：饱满的微圆角菱形，相邻码点四角轻触，视觉精致且保持高面积比确保可扫。
-                    let inset = cell.insetBy(dx: m * 0.02, dy: m * 0.02)
-                    ctx.addPath(diamondPath(in: inset, cornerRadius: m * 0.12))
+                    // 菱格：菱形拼贴。格子内切菱形只有 50% 面积（墨量 0.178），配最经典的
+                    // square 码眼都解不出来；把四个尖角各探出 0.10 格，面积回到 ~0.72，
+                    // 轮廓仍然是清清楚楚的菱形，相邻菱形的尖角正好在空隙里相接。
+                    // 探出的只是尖角，落在相邻格子对角那一小块空角上，模块中心不受影响。
+                    ctx.addPath(diamondPath(
+                        in: cell.insetBy(dx: -m * 0.10, dy: -m * 0.10),
+                        cornerRadius: m * 0.10
+                    ))
                     ctx.fillPath()
                 }
             }
@@ -366,19 +380,27 @@ enum QRCodeRenderer {
             }
             return roundedCrossPath(in: rect)
         case .diamond:
-            // 菱钻：外框用柔和切角八边形，内块用饱满圆角菱形，辨识度极高且扫描率稳健。
+            // 菱形只在**内块**上做。外框和掏空层必须是接近方形的环：
+            // 切角八边形会把 1:1:3:1:1 的定位比例削掉（实测 dot=bars/horizontalBars/diamond
+            // 配这个码眼全部解不出来），而解码器找定位角就是靠这个比例。
             if level < 2 {
-                let chamfer = [1.8, 1.25][level] * m
-                return chamferedOctagonPath(in: rect, chamfer: chamfer)
-            }
-            return diamondPath(in: rect, cornerRadius: m * 0.35)
-        case .sparkle:
-            // 四叶/星耀：外框用大圆角超椭圆感，内块用饱满四叶星。
-            if level < 2 {
-                let radius = [2.5, 1.75][level] * m
+                let radius = [1.8, 1.2][level] * m
                 return UIBezierPath(roundedRect: rect, cornerRadius: radius).cgPath
             }
-            return sparklePupilPath(in: rect)
+            return diamondPath(
+                in: rect.insetBy(dx: -rect.width * 0.08, dy: -rect.height * 0.08),
+                cornerRadius: m * 0.30
+            )
+        case .sparkle:
+            // 同上：2.5/1.75 的大圆角把 7 格的定位框磨成了圆圈，
+            // 光剩下一个居中的星形内块，解码器找不到定位角。
+            if level < 2 {
+                let radius = [2.2, 1.5][level] * m
+                return UIBezierPath(roundedRect: rect, cornerRadius: radius).cgPath
+            }
+            return sparklePupilPath(
+                in: rect.insetBy(dx: -rect.width * 0.06, dy: -rect.height * 0.06)
+            )
         }
     }
 
@@ -396,6 +418,31 @@ enum QRCodeRenderer {
         path.addArc(tangent1End: right, tangent2End: bottom, radius: cornerRadius)
         path.addArc(tangent1End: bottom, tangent2End: left, radius: cornerRadius)
         path.addArc(tangent1End: left, tangent2End: top, radius: cornerRadius)
+        path.closeSubpath()
+        return path
+    }
+
+    /// 微鼓的菱形：四条边用二次贝塞尔向外鼓，控制点取「边中点 → 格子角」的 44% 处。
+    ///
+    /// 直边菱形的面积只有外接矩形的 50%，墨量 0.178，比其它形状低一大截；
+    /// 解码器在 bars / horizontalBars 这类同样偏轻的码点上就会彻底认不出来。
+    private static func bulgedDiamondPath(in rect: CGRect) -> CGPath {
+        let top = CGPoint(x: rect.midX, y: rect.minY)
+        let right = CGPoint(x: rect.maxX, y: rect.midY)
+        let bottom = CGPoint(x: rect.midX, y: rect.maxY)
+        let left = CGPoint(x: rect.minX, y: rect.midY)
+
+        func control(_ a: CGPoint, _ b: CGPoint, _ corner: CGPoint) -> CGPoint {
+            let mid = CGPoint(x: (a.x + b.x) / 2, y: (a.y + b.y) / 2)
+            return CGPoint(x: mid.x + (corner.x - mid.x) * 0.44, y: mid.y + (corner.y - mid.y) * 0.44)
+        }
+
+        let path = CGMutablePath()
+        path.move(to: top)
+        path.addQuadCurve(to: right, control: control(top, right, CGPoint(x: rect.maxX, y: rect.minY)))
+        path.addQuadCurve(to: bottom, control: control(right, bottom, CGPoint(x: rect.maxX, y: rect.maxY)))
+        path.addQuadCurve(to: left, control: control(bottom, left, CGPoint(x: rect.minX, y: rect.maxY)))
+        path.addQuadCurve(to: top, control: control(left, top, CGPoint(x: rect.minX, y: rect.minY)))
         path.closeSubpath()
         return path
     }
@@ -435,7 +482,7 @@ enum QRCodeRenderer {
     private static func sparklePupilPath(in r: CGRect) -> CGPath {
         let cx = r.midX, cy = r.midY
         let rx = r.width * 0.5, ry = r.height * 0.5
-        let ctrl = rx * 0.38
+        let ctrl = rx * 0.40
         let p = CGMutablePath()
         p.move(to: CGPoint(x: cx, y: cy - ry))
         p.addQuadCurve(to: CGPoint(x: cx + rx, y: cy), control: CGPoint(x: cx + ctrl, y: cy - ctrl))
@@ -473,7 +520,14 @@ enum QRCodeRenderer {
     /// 中心图标占的方块（边长 = 码宽的 20%）。
     private static func logoFrame(side: CGFloat) -> CGRect {
         let box = side * 0.21
-        return CGRect(x: (side - box) / 2, y: (side - box) / 2, width: box, height: box)
+        // 密码封顶：版本一高模块就多，固定 21% 的徽章会吃掉大块数据区——
+        // 实测「长文本 + 品牌徽章」整枚码 Vision 都解不出来（无徽章则正常）。
+        // 挖洞与画底牌都从这里取尺寸，封顶 9 个模块宽，徽章还是看得清，
+        // 数据区不再被啃掉。短码（v1 ≈ 6 模块）不受影响。
+        let modules = side / moduleSize - CGFloat(quietZone * 2)
+        let capped = min(box, moduleSize * 9)
+        let draw = max(capped, moduleSize * 5)  // 短码也别缩到看不见
+        return CGRect(x: (side - draw) / 2, y: (side - draw) / 2, width: draw, height: draw)
     }
 
     private static func badgePath(in rect: CGRect, shape: QRBadgeShape, cornerRatio: CGFloat) -> CGPath {

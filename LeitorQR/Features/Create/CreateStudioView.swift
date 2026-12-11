@@ -295,13 +295,6 @@ struct CreateStudioView: View {
             scheduleThumbnails()
             #if DEBUG
             if DebugLaunchOptions.autosaveHistory { saveToHistory() }
-            if DebugLaunchOptions.exportDump,
-               let exported = renderExportImage(),
-               let data = exported.pngData(),
-               let dir = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first {
-                try? data.write(to: dir.appendingPathComponent("studio_export.png"))
-                NSLog("EXPORT DUMP %@", dir.appendingPathComponent("studio_export.png").path)
-            }
             if let raw = DebugLaunchOptions.studioSheet {
                 switch raw {
                 case "themes", "colors": activeSheet = .colors
@@ -2157,6 +2150,14 @@ struct CreateStudioView: View {
         #if DEBUG
         NSLog("EXPORT self-check failed -> falling back to clean card")
         #endif
+        // 兜底必须比原图「更干净」：光去掉底板，徽章还留在原图里的话，
+        // 重渲染出来照样扫不动（长文本 + 品牌徽章就是这么坏的）。
+        if resolveLogo(for: style) != nil {
+            if let clean = try? BarcodeImageGenerator.render(
+                value: livePayload, kind: kind, style: style,
+                includeOuterCanvas: false
+            ) { return clean }
+        }
         return (try? BarcodeImageGenerator.render(
             value: livePayload,
             kind: kind,
