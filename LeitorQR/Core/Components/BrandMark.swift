@@ -41,6 +41,13 @@ struct BrandMark: View {
         case .sms: SMSMark()
         case .phone: PhoneMark()
         case .location: LocationMark()
+        default:
+            // 扩展平台目录里的长尾平台：统一用单字母圆章，不引入新素材。
+            ZStack {
+                Circle().strokeBorder(lineWidth: 1.8)
+                Text(verbatim: String(type.title.prefix(1)))
+                    .font(.system(size: 11, weight: .bold))
+            }
         }
     }
 }

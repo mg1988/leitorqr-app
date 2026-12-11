@@ -10,6 +10,15 @@ struct CreateScreenBackground: View {
             Theme.Palette.background
                 .ignoresSafeArea()
 
+            // 顶部一枚很淡的蓝色光晕，给页面一个视觉重心；纯色 + 模糊，不用渐变。
+            Circle()
+                .fill(Theme.Palette.primary.opacity(colorScheme == .dark ? 0.12 : 0.09))
+                .frame(width: 340, height: 340)
+                .blur(radius: 90)
+                .offset(x: 120, y: -280)
+                .ignoresSafeArea()
+                .allowsHitTesting(false)
+
             Canvas { context, size in
                 let spacing: CGFloat = 26
                 let dotRadius: CGFloat = 1.0

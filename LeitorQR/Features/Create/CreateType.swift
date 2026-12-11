@@ -19,6 +19,22 @@ enum CreateType: String, CaseIterable, Identifiable, Hashable {
     case wechat
     case xiaohongshu
 
+    // 热门平台（完整列表在「更多」页；首页只显示前 8 个）
+    case threads
+    case reddit
+    case pinterest
+    case snapchat
+    case twitch
+    case spotify
+    case soundcloud
+    case messenger
+    case medium
+    case github
+    case behance
+    case dribbble
+    case vimeo
+    case tumblr
+
     // 内容类型
     case website
     case text
@@ -33,7 +49,16 @@ enum CreateType: String, CaseIterable, Identifiable, Hashable {
 
     static var social: [CreateType] {
         [.instagram, .tiktok, .youtube, .facebook, .whatsapp,
-         .telegram, .linkedin, .x, .wechat, .xiaohongshu]
+         .telegram, .linkedin, .x, .wechat, .xiaohongshu,
+         .threads, .reddit, .pinterest, .snapchat, .twitch, .spotify,
+         .soundcloud, .messenger, .medium, .github,
+         .behance, .dribbble, .vimeo, .tumblr]
+    }
+
+    /// 社交首页展示的前 8 个平台；完整目录在「更多」页。
+    static var socialFeatured: [CreateType] {
+        [.tiktok, .youtube, .instagram, .facebook,
+         .whatsapp, .telegram, .linkedin, .x]
     }
 
     static var others: [CreateType] {
@@ -56,6 +81,21 @@ enum CreateType: String, CaseIterable, Identifiable, Hashable {
         case .x: return L10n.Create.typeX
         case .wechat: return L10n.Create.typeWeChat
         case .xiaohongshu: return L10n.Create.typeXiaohongshu
+        // 平台名是品牌专名，不做翻译。
+        case .threads: return "Threads"
+        case .reddit: return "Reddit"
+        case .pinterest: return "Pinterest"
+        case .snapchat: return "Snapchat"
+        case .twitch: return "Twitch"
+        case .spotify: return "Spotify"
+        case .soundcloud: return "SoundCloud"
+        case .messenger: return "Messenger"
+        case .medium: return "Medium"
+        case .github: return "GitHub"
+        case .behance: return "Behance"
+        case .dribbble: return "Dribbble"
+        case .vimeo: return "Vimeo"
+        case .tumblr: return "Tumblr"
         case .website: return L10n.Create.typeWebsite
         case .text: return L10n.Create.typeText
         case .email: return L10n.Create.typeEmail
@@ -84,6 +124,55 @@ enum CreateType: String, CaseIterable, Identifiable, Hashable {
         }
     }
 
+    /// 社交平台的主页 URL 前缀。用户名拼在后面；整条链接也可直接粘进表单。
+    var socialURLPrefix: String? {
+        switch self {
+        case .instagram: return "https://instagram.com/"
+        case .tiktok: return "https://tiktok.com/@"
+        case .youtube: return "https://youtube.com/@"
+        case .facebook: return "https://facebook.com/"
+        case .telegram: return "https://t.me/"
+        case .linkedin: return "https://linkedin.com/in/"
+        case .x: return "https://x.com/"
+        case .xiaohongshu: return "https://www.xiaohongshu.com/user/profile/"
+        case .whatsapp: return "https://wa.me/"
+        case .wechat: return "https://u.wechat.com/"
+        case .threads: return "https://www.threads.net/@"
+        case .reddit: return "https://www.reddit.com/user/"
+        case .pinterest: return "https://www.pinterest.com/"
+        case .snapchat: return "https://www.snapchat.com/add/"
+        case .twitch: return "https://www.twitch.tv/"
+        case .spotify: return "https://open.spotify.com/user/"
+        case .soundcloud: return "https://soundcloud.com/"
+        case .messenger: return "https://m.me/"
+        case .medium: return "https://medium.com/@"
+        case .github: return "https://github.com/"
+        case .behance: return "https://www.behance.net/"
+        case .dribbble: return "https://dribbble.com/"
+        case .vimeo: return "https://vimeo.com/"
+        case .tumblr: return "https://www.tumblr.com/blog/"
+        default: return nil
+        }
+    }
+
+    /// 「更多平台」列表里显示的域名副标题。
+    var platformDomain: String {
+        guard let prefix = socialURLPrefix, let host = URL(string: prefix)?.host else { return rawValue }
+        return host.replacingOccurrences(of: "www.", with: "")
+    }
+
+    /// 输入框里给用户看的「网址前缀」，例如 `instagram.com/`、`tiktok.com/@`。
+    ///
+    /// 直接把最终拼出来的主页地址摊在输入框里，比加一行「用户名」标签更能说明要填什么。
+    /// 太长的路径（小红书的 `/user/profile/`）会挤掉输入区，这种情况下只留域名。
+    var handlePrefixDisplay: String {
+        guard let prefix = socialURLPrefix else { return "" }
+        var text = prefix
+        if text.hasPrefix("https://") { text.removeFirst("https://".count) }
+        if text.hasPrefix("www.") { text.removeFirst("www.".count) }
+        return text.count > 18 ? platformDomain + "/" : text
+    }
+
     /// 每个类型专属的品牌与功能主色（严格遵循 Apple HIG 色彩规范与高辨识度）
     var tint: Color {
         switch self {
@@ -97,6 +186,20 @@ enum CreateType: String, CaseIterable, Identifiable, Hashable {
         case .x: return Color(light: 0x111418, dark: 0x2A2E35)
         case .wechat: return Color(light: 0x07C160, dark: 0x2CD87D)
         case .xiaohongshu: return Color(light: 0xFF2442, dark: 0xFF576F)
+        case .threads: return Color(light: 0x111418, dark: 0x2A2E35)
+        case .reddit: return Color(light: 0xFF4500, dark: 0xFF6B33)
+        case .pinterest: return Color(light: 0xE60023, dark: 0xFF3B59)
+        case .snapchat: return Color(light: 0xFFFC00, dark: 0xFFD84A)
+        case .twitch: return Color(light: 0x9146FF, dark: 0xA970FF)
+        case .spotify: return Color(light: 0x1DB954, dark: 0x35D66A)
+        case .soundcloud: return Color(light: 0xFF5500, dark: 0xFF7A33)
+        case .messenger: return Color(light: 0x0064E1, dark: 0x3D8BFA)
+        case .medium: return Color(light: 0x111418, dark: 0x2A2E35)
+        case .github: return Color(light: 0x24292F, dark: 0x4A515A)
+        case .behance: return Color(light: 0x1769FF, dark: 0x4C8CFF)
+        case .dribbble: return Color(light: 0xEA4C89, dark: 0xF278A6)
+        case .vimeo: return Color(light: 0x1AB7EA, dark: 0x45C9F0)
+        case .tumblr: return Color(light: 0x35465C, dark: 0x64758E)
         // 内容类型：每一个都有独立色彩系统
         case .website: return Color(light: 0x007AFF, dark: 0x389BFF)
         case .text: return Color(light: 0xFF9500, dark: 0xFFAA33)
@@ -132,6 +235,7 @@ enum CreateType: String, CaseIterable, Identifiable, Hashable {
         case .wifi: return 0xAF52DE
         case .contact: return 0xFF2D55
         case .location: return 0xFF3B30
+        default: return 0x2A52F0
         }
     }
 }
@@ -156,7 +260,9 @@ extension CreateType {
             let trimmed = draft.primary.trimmingCharacters(in: .whitespacesAndNewlines)
             return trimmed.isEmpty ? nil : trimmed
 
-        case .instagram, .tiktok, .youtube, .facebook, .telegram, .linkedin, .x, .xiaohongshu:
+        case .instagram, .tiktok, .youtube, .facebook, .telegram, .linkedin, .x, .xiaohongshu,
+             .threads, .reddit, .pinterest, .snapchat, .twitch, .spotify, .soundcloud,
+             .messenger, .medium, .github, .behance, .dribbble, .vimeo, .tumblr:
             return try socialProfileURL(handle: draft.primary)?.absoluteString
 
         case .wechat:
@@ -237,18 +343,7 @@ extension CreateType {
         guard !name.isEmpty else { return nil }
         guard !name.contains(" ") else { throw CreateBuildError.invalidHandle }
 
-        let prefix: String
-        switch self {
-        case .instagram: prefix = "https://instagram.com/"
-        case .tiktok: prefix = "https://tiktok.com/@"
-        case .youtube: prefix = "https://youtube.com/@"
-        case .facebook: prefix = "https://facebook.com/"
-        case .telegram: prefix = "https://t.me/"
-        case .linkedin: prefix = "https://linkedin.com/in/"
-        case .x: prefix = "https://x.com/"
-        case .xiaohongshu: prefix = "https://www.xiaohongshu.com/user/profile/"
-        default: return nil
-        }
+        guard let prefix = socialURLPrefix else { return nil }
         return URL(string: prefix + name)
     }
 

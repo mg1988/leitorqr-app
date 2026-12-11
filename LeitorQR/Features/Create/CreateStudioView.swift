@@ -247,7 +247,7 @@ struct CreateStudioView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background {
             if kind == .qr {
-                QRWallpaperCanvasView(style: style)
+                QRWallpaperCanvasView(style: style, decorEmojis: QRColorOrb.defaultAmbientEmojis)
             } else {
                 CreateScreenBackground()
             }
@@ -295,6 +295,13 @@ struct CreateStudioView: View {
             scheduleThumbnails()
             #if DEBUG
             if DebugLaunchOptions.autosaveHistory { saveToHistory() }
+            if DebugLaunchOptions.exportDump,
+               let exported = renderExportImage(),
+               let data = exported.pngData(),
+               let dir = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first {
+                try? data.write(to: dir.appendingPathComponent("studio_export.png"))
+                NSLog("EXPORT DUMP %@", dir.appendingPathComponent("studio_export.png").path)
+            }
             if let raw = DebugLaunchOptions.studioSheet {
                 switch raw {
                 case "themes", "colors": activeSheet = .colors
@@ -307,6 +314,9 @@ struct CreateStudioView: View {
                     styleSubTab = .saved
                 default: break
                 }
+            }
+            if DebugLaunchOptions.studioFinish {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) { finishStudio() }
             }
             #endif
             revealsNextImage = !reduceMotion
@@ -328,6 +338,28 @@ struct CreateStudioView: View {
         }
         onClose?()
         dismiss()
+    }
+
+    /// 右上角「完成」：先照亮一次成功反馈，再把整条创建链清掉回首页。
+    ///
+    /// 和 ✕ 的区别：✕ 只关掉当前这一页（退回上一步「填写内容」，可以继续改），
+    /// 完成表示「这个码我做完了」，所以直接回创建首页。
+    private func finishStudio() {
+        guard !isLocked else {
+            // 用了 PRO 样式又没解锁：先把他送到付费墙，别让人以为已经保存了。
+            _ = requiresUnlock(feature: style.wallpaperID ?? style.templateID ?? "create.style")
+            return
+        }
+        saveToHistory()
+        guard message == nil else { return }
+        withAnimation(Theme.Motion.resolve(Theme.Motion.success, reduceMotion: reduceMotion)) {
+            savedPulse = true
+        }
+        let delay = reduceMotion ? 0 : 0.55
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
+            onClose?()
+            NotificationCenter.default.post(name: .closeCreateFlow, object: nil)
+        }
     }
 
     // MARK: - 顶栏（严格复刻 Telegram：左上 ✕ 关闭圆钮 + 撤销，右上「扫描二维码」胶囊）
@@ -363,25 +395,29 @@ struct CreateStudioView: View {
 
             Spacer(minLength: 8)
 
-            Button {
-                NotificationCenter.default.post(name: .switchToScanTab, object: nil)
-                closeStudio()
-            } label: {
-                HStack(spacing: 6) {
-                    Image(systemName: "qrcode.viewfinder")
-                        .font(.system(size: 14, weight: .semibold))
-                    Text(L10n.Create.scanQR)
+            // 右上角是主操作「完成」：保存进历史 + 直接回创建首页。
+            // 原来的「扫描二维码」没有删掉，挪到卡片长按菜单里（见 `cardContextMenu`）。
+            Button(action: finishStudio) {
+                HStack(spacing: 5) {
+                    Image(systemName: "checkmark")
+                        .font(.system(size: 12.5, weight: .bold))
+                    Text(L10n.Create.finish)
                         .font(.system(size: 14, weight: .semibold))
                         .lineLimit(1)
                 }
-                .foregroundStyle(dockForeground)
-                .padding(.horizontal, 15)
+                .foregroundStyle(.white)
+                .padding(.horizontal, 16)
                 .frame(height: 40)
-                .background(dockBackdropFill, in: Capsule())
-                .overlay(Capsule().strokeBorder(dockStrokeColor, lineWidth: 0.8))
+                .background(Capsule(style: .continuous).fill(Theme.Palette.primaryFill))
+                .overlay(
+                    Capsule(style: .continuous)
+                        .strokeBorder(Theme.Palette.primaryGlow.opacity(0.45), lineWidth: 0.8)
+                )
                 .contentShape(Capsule())
             }
             .buttonStyle(PressableButtonStyle(scale: 0.94))
+            .shadow(color: Theme.Palette.primaryFill.opacity(0.28), radius: 12, y: 5)
+            .accessibilityLabel(L10n.Create.finish)
         }
         .animation(Theme.Motion.resolve(Theme.Motion.snappy, reduceMotion: reduceMotion), value: undoStack.isEmpty)
     }
@@ -473,6 +509,8 @@ struct CreateStudioView: View {
                 cardBorderOverlay(shape: cardShape)
             }
         }
+        // 这张卡上不放任何动态效果：扫光、按压涟漪、边缘游走冷光全部移除。
+        // 这里是用户真正的成品位，卡面就是码本身，干干净净最好扫。
         .overlay {
             if savedPulse {
                 Image(systemName: "checkmark.circle.fill")
@@ -581,6 +619,12 @@ struct CreateStudioView: View {
         Divider()
         Button { isShowcasing = true } label: {
             Label(L10n.Create.present, systemImage: "arrow.up.left.and.arrow.down.right")
+        }
+        Button {
+            NotificationCenter.default.post(name: .switchToScanTab, object: nil)
+            closeStudio()
+        } label: {
+            Label(L10n.Create.scanQR, systemImage: "qrcode.viewfinder")
         }
     }
 
@@ -2091,13 +2135,35 @@ struct CreateStudioView: View {
     }
 
     private func renderExportImage() -> UIImage? {
-        try? BarcodeImageGenerator.render(
+        // 出底板只有三种情况：用户自己挑了氛围主题（壁纸 / 颜色球 / 自定义表情）、
+        // 用了经典几何模板，或者选了卡片边框（边框是靠 `composeStyledCard` 画的，
+        // 走干净底这条分支就没有框了）。默认那层装饰表情不参与——见 `exportsAmbientPoster`。
+        let wantsCanvas = style.exportsAmbientPoster
+            || style.template != nil
+            || style.resolvedBorder != .none
+        let rendered = try? BarcodeImageGenerator.render(
             value: livePayload,
             kind: kind,
             style: style,
             logo: resolveLogo(for: style),
-            includeOuterCanvas: true
+            includeOuterCanvas: wantsCanvas
         )
+        guard let rendered else { return nil }
+        // 交付前先自己扫一遍：扫得出来就直接给，扫不出来退回干净底重出一版。
+        // 用户要的是「一张能用的码」，不是「一张好看的图」。
+        if BarcodeVerifier.decodes(rendered, value: livePayload, kind: kind) {
+            return rendered
+        }
+        #if DEBUG
+        NSLog("EXPORT self-check failed -> falling back to clean card")
+        #endif
+        return (try? BarcodeImageGenerator.render(
+            value: livePayload,
+            kind: kind,
+            style: style,
+            logo: resolveLogo(for: style),
+            includeOuterCanvas: false
+        )) ?? rendered
     }
 
     private func resolveLogo(for style: QRCodeStyle) -> UIImage? {
@@ -2465,7 +2531,7 @@ struct StudioQRShowcaseView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background {
             if kind == .qr {
-                QRWallpaperCanvasView(style: style)
+                QRWallpaperCanvasView(style: style, decorEmojis: QRColorOrb.defaultAmbientEmojis)
             } else {
                 Color(hex: style.backgroundHex).ignoresSafeArea()
             }

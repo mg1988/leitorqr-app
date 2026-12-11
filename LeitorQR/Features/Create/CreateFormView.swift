@@ -90,6 +90,10 @@ struct CreateFormView: View {
             initial.logoSource = .brand
             initial.logoTileHex = type.brandHex
         }
+        // 注意：**不要**在这里往 `initial.backgroundEmojis` 塞默认表情。
+        // 那层氛围装饰只活在工作室画布上（见 `QRWallpaperCanvasView.decorEmojis`）：
+        // 一旦写进样式，每条记录都会被当成「氛围海报」，历史缩略图全变成同一张海报底，
+        // 导出图也会被塞进一张四边留白 46% 的海报里 —— 码只占一半宽，转手就扫不出来。
         _design = StateObject(wrappedValue: CreateDesignModel(style: initial))
     }
 
@@ -232,68 +236,133 @@ struct CreateFormView: View {
         return nil
     }
 
-    // MARK: - 头部 Hero 卡片（含 Qewie 实时边输边显影迷你二维码）
+    // MARK: - 头部 Hero 面板（实时二维码 + 类型说明）
 
-    /// 第一步头部：类型色块大图标 + 右侧实时显影的迷你二维码预览（轻点即进工作室）+ 大标题与说明。
+    /// 第一步头部：深色品牌面板。左边类型图标 + 大标题 + 说明，右边是边输边显影的
+    /// 二维码牌——轻点它直接进工作室精调。
+    ///
+    /// 参考 Kit 的 `QRGeneratorSheetView`：它把「大二维码预览」放在页面最上方当主角，
+    /// 而不是缩在角落。这里和创建首页的 Hero 用同一套深色面板 + 流光边框语言，
+    /// 从首页点进来不会觉得换了个 App。
     private var inputHeader: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            HStack(alignment: .center, spacing: 16) {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 18, style: .continuous)
-                        .fill(mode.tint)
+        ZStack {
+            RoundedRectangle(cornerRadius: 26, style: .continuous)
+                .fill(Theme.Palette.ink)
 
-                    heroIcon
+            // 深色面板上唯一的一团蓝：纯色圆形 + 模糊，不用渐变。
+            Circle()
+                .fill(Theme.Palette.primary.opacity(0.32))
+                .frame(width: 176, height: 176)
+                .blur(radius: 52)
+                .offset(x: 104, y: -26)
+                .allowsHitTesting(false)
+
+            HStack(alignment: .center, spacing: 12) {
+                VStack(alignment: .leading, spacing: 10) {
+                    ZStack {
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .fill(mode.tint)
+
+                        heroIcon
+                            .foregroundStyle(.white)
+                            .scaleEffect(1.1)
+                    }
+                    .frame(width: 40, height: 40)
+                    .shadow(color: mode.tint.opacity(0.35), radius: 10, y: 4)
+
+                    Text(mode.title)
+                        .font(.system(size: 23, weight: .bold))
+                        .tracking(-0.4)
                         .foregroundStyle(.white)
-                        .scaleEffect(1.25)
-                }
-                .frame(width: 64, height: 64)
-                .shadow(color: mode.tint.opacity(0.28), radius: 14, y: 7)
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.8)
+                        .fixedSize(horizontal: false, vertical: true)
 
-                Spacer(minLength: 8)
+                    Text(modeSubtitle)
+                        .font(.system(size: 12.5, weight: .medium))
+                        .foregroundStyle(.white.opacity(0.66))
+                        .lineLimit(3)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+
+                qrPlate
+            }
+            .padding(18)
+        }
+        .frame(minHeight: 178)
+        .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+        .overlay {
+            // 和创建首页同一条流光；裁进面板内，避免外溢在浅色页面背景上发白。
+            FlowingGlowBorder(
+                cornerRadius: 26,
+                lineWidth: 2.2,
+                speed: 0.1,
+                intensity: 0.95,
+                tint: Theme.Palette.primary,
+                sheen: Theme.Palette.primaryGlow
+            )
+            .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+        }
+        .shadow(color: Theme.Palette.ink.opacity(0.20), radius: 16, y: 8)
+    }
+
+    /// 面板右侧的二维码牌：内容一变就重画，还什么都没填时显示虚线占位。
+    private var qrPlate: some View {
+        Button(action: goToStudio) {
+            ZStack {
+                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                    .fill(Theme.Palette.surface)
 
                 if let livePreviewImage {
-                    Button(action: goToStudio) {
-                        HStack(spacing: 10) {
-                            Image(uiImage: livePreviewImage)
-                                .interpolation(.none)
-                                .resizable()
-                                .scaledToFit()
-                                .frame(width: kind.isOneDimensional ? 84 : 52, height: 52)
-                                .padding(6)
-                                .background(Color(hex: design.style.backgroundHex), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                                .shadow(color: .black.opacity(0.08), radius: 8, y: 3)
-
-                            Image(systemName: "sparkles")
-                                .font(.system(size: 14, weight: .bold))
-                                .foregroundStyle(Theme.Palette.primary)
-                                .padding(.trailing, 4)
-                        }
-                        .padding(6)
-                        .background(Theme.Palette.surface, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                                .strokeBorder(Theme.Palette.primary.opacity(0.25), lineWidth: 1)
+                    Image(uiImage: livePreviewImage)
+                        .interpolation(.none)
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: kind.isOneDimensional ? 88 : 76, height: 76)
+                        .padding(5)
+                        // 用用户当前选中的背景色托底：深色底模板的码放在纯白牌上会脱框。
+                        .background(
+                            Color(hex: design.style.backgroundHex),
+                            in: RoundedRectangle(cornerRadius: 13, style: .continuous)
                         )
-                    }
-                    .buttonStyle(PressableButtonStyle(scale: 0.94))
-                    .transition(.scale(scale: 0.85).combined(with: .opacity))
-                    .accessibilityLabel(L10n.Create.generate)
+                        .transition(.opacity.combined(with: .scale(scale: 0.92)))
+                } else {
+                    RoundedRectangle(cornerRadius: 13, style: .continuous)
+                        .strokeBorder(
+                            Theme.Palette.border,
+                            style: StrokeStyle(lineWidth: 1.2, dash: [5, 4])
+                        )
+                        .overlay {
+                            heroIcon
+                                .foregroundStyle(Theme.Palette.textSecondary.opacity(0.5))
+                                .scaleEffect(1.15)
+                        }
+                        .padding(9)
                 }
             }
-            .animation(Theme.Motion.resolve(Theme.Motion.snappy, reduceMotion: reduceMotion), value: livePreviewImage != nil)
-
-            VStack(alignment: .leading, spacing: 6) {
-                Text(mode.title)
-                    .font(.system(size: 30, weight: .bold))
-                    .foregroundStyle(Theme.Palette.textPrimary)
-
-                Text(modeSubtitle)
-                    .font(.subheadline)
-                    .foregroundStyle(Theme.Palette.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
+            .frame(width: 106, height: 106)
+            .overlay(alignment: .bottomTrailing) {
+                if livePreviewImage != nil {
+                    Image(systemName: "sparkles")
+                        .font(.system(size: 10, weight: .bold))
+                        .foregroundStyle(Theme.Palette.primary)
+                        .frame(width: 24, height: 24)
+                        .background(Theme.Palette.surface, in: Circle())
+                        .overlay(Circle().strokeBorder(Theme.Palette.border, lineWidth: 1))
+                        .offset(x: 6, y: 6)
+                        .transition(.scale.combined(with: .opacity))
+                }
             }
+            // 牌子永远是浅色：深色模式下也固定用浅色令牌，二维码才看得清。
+            .environment(\.colorScheme, .light)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .buttonStyle(PressableButtonStyle(scale: 0.95))
+        .animation(
+            Theme.Motion.resolve(Theme.Motion.snappy, reduceMotion: reduceMotion),
+            value: livePreviewImage != nil
+        )
+        .accessibilityLabel(L10n.Create.generate)
     }
 
     /// 边打字边防抖渲染迷你预览（Qewie 零延迟反馈体验）。
@@ -417,16 +486,31 @@ struct CreateFormView: View {
         switch type {
         // 社交平台：只要把主页上的那串名字填进来，别的一概不问。
         case .instagram, .tiktok, .youtube, .facebook, .whatsapp,
-             .telegram, .linkedin, .x, .wechat, .xiaohongshu:
+             .telegram, .linkedin, .x, .wechat, .xiaohongshu,
+             .threads, .reddit, .pinterest, .snapchat, .twitch, .spotify,
+             .soundcloud, .messenger, .medium, .github,
+             .behance, .dribbble, .vimeo, .tumblr:
             inputWell("primary") {
                 BrandMark(type: type, size: 22)
                     .foregroundStyle(type.tint)
             } content: {
-                TextField(socialPlaceholder(type), text: $draft.primary)
-                    .keyboardType(type == .whatsapp ? .phonePad : .default)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .submitLabel(.done)
+                // 把「instagram.com/」摊在输入框里：比加一行「用户名」标签更直观，
+                // 用户一眼看到最终地址长什么样，也不会把 @ 或整条链接粘进来。
+                HStack(spacing: 2) {
+                    let prefix = type.handlePrefixDisplay
+                    if !prefix.isEmpty {
+                        Text(verbatim: prefix)
+                            .font(.system(size: 15, weight: .medium))
+                            .foregroundStyle(Theme.Palette.textSecondary)
+                            .fixedSize()
+                    }
+
+                    TextField(socialPlaceholder(type), text: $draft.primary)
+                        .keyboardType(type == .whatsapp ? .phonePad : .default)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .submitLabel(.done)
+                }
             }
 
         case .website:

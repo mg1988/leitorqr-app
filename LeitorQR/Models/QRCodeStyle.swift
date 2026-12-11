@@ -65,6 +65,20 @@ struct QRCodeStyle: Equatable, Codable {
         wallpaperID != nil || ambientCanvasHex != nil || !resolvedBackgroundEmojis.isEmpty
     }
 
+    /// 导出成品图时，要不要把整张氛围海报底板一起合成进去。
+    ///
+    /// 和 `hasAmbientPoster` 刻意分开：那个说的是「编辑界面的画布上要不要铺表情」，
+    /// 进工作室默认就铺一层（看着有生气）；这个说的是「用户拿到手的那张图长什么样」。
+    ///
+    /// 默认那组表情是画布装饰，不该被烘进成品图 —— 海报底板四边各留 46% 的装饰区，
+    /// 合成完二维码只占整张图的 52% 宽。用户存到相册、丢进聊天窗口被自动缩小之后，
+    /// 码点就细到扫不出来了。只有用户自己挑了壁纸 / 颜色球 / 表情，才出海报。
+    var exportsAmbientPoster: Bool {
+        if wallpaperID != nil || ambientCanvasHex != nil { return true }
+        guard let chosen = backgroundEmojis, !chosen.isEmpty else { return false }
+        return chosen != QRColorOrb.defaultAmbientEmojis
+    }
+
     /// 全屏主色与柔和渐变辅色（供画布与导出海报复用）。
     var resolvedCanvasPair: (primary: UInt32, secondary: UInt32) {
         if let hex = ambientCanvasHex {
@@ -833,6 +847,16 @@ struct QRColorOrb: Identifiable, Equatable {
     static let freeEmojis: Set<String> = [
         "🐱", "🐶", "😄", "😗", "✨", "❤️", "⭐️", "🔥"
     ]
+
+    /// 进入工作室时默认铺在画布上的那层氛围表情。
+    ///
+    /// **只活在界面上**：由 `QRWallpaperCanvasView.decorEmojis` 传进去，不写进 `style`。
+    /// 一旦进样式，`hasAmbientPoster` 就会对所有新记录成真 —— 历史缩略图全变成同一张海报底，
+    /// 导出也会变成大留白海报（码只占一半宽，转发后扫不出来）。
+    ///
+    /// **只能取 `freeEmojis` 里的**：`usesPremiumFeatures` 会把「有 PRO 表情」当成
+    /// 付费特性，用户之后在面板里把这组表情"选中"一次就不该被付费墙拦住。
+    static let defaultAmbientEmojis: [String] = ["✨", "😄", "⭐️", "🔥"]
 
     /// 6 列 × 5 行共 30 款立体渐变色球，色相完整覆盖（前 6 款 + 暖金免费，其余丰富色阶 PRO）。
     static let all: [QRColorOrb] = [

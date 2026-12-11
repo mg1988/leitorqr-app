@@ -342,6 +342,8 @@ private enum DebugOverlay: String, Identifiable {
 
 extension Notification.Name {
     static let switchToScanTab = Notification.Name("com.leitorqr.switchToScanTab")
+    /// 工作室点「完成」：清掉创建页压着的所有页面，直接回创建首页。
+    static let closeCreateFlow = Notification.Name("com.leitorqr.closeCreateFlow")
 }
 
 // MARK: - 首次启动引导

@@ -131,7 +131,10 @@ final class ScanRecord {
             value: rawValue,
             kind: kind,
             style: savedStyle,
-            logo: savedLogo
+            logo: savedLogo,
+            // 和工作室导出同一个口径：只有用户自己挑了氛围主题 / 模板才连底板一起出。
+            // 默认那层装饰表情不进成品图，否则从历史存下来的码只占画面一半宽。
+            includeOuterCanvas: savedStyle.exportsAmbientPoster || savedStyle.template != nil
         ) else { return nil }
         let pixels = rendered.size.width * rendered.size.height * rendered.scale * rendered.scale
         RegeneratedImageCache.images.setObject(rendered, forKey: key, cost: Int(pixels * 4))

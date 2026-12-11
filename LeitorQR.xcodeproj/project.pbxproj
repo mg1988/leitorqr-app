@@ -24,6 +24,7 @@
 		229D11F755791D6320B001C9 /* SafeDomainCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = FC04EEDF1F09F8B9D9F6C9E4 /* SafeDomainCatalog.swift */; };
 		22A7483700FE1A68D5DE5AE3 /* AppShortcuts.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = CA64FC9B40F74E571557BAED /* AppShortcuts.xcstrings */; };
 		2557B061EB46D86DC2937302 /* CameraScannerService.swift in Sources */ = {isa = PBXBuildFile; fileRef = F4489B859FCB7F48341E7961 /* CameraScannerService.swift */; };
+		284C846CA553817958C63D91 /* CreatePlatformListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 789A403048AFB0B59655BE72 /* CreatePlatformListView.swift */; };
 		29A27152EC796675D3184B38 /* ScanAutoAction.swift in Sources */ = {isa = PBXBuildFile; fileRef = 848027B153D442280419672C /* ScanAutoAction.swift */; };
 		2DC846E093ABA7EFF5C9BCC2 /* ThreatFeed in Resources */ = {isa = PBXBuildFile; fileRef = E40609BA03D5236AF0E02A1E /* ThreatFeed */; };
 		31A095AD2F382F2C25885CD3 /* BarcodeDebugDump.swift in Sources */ = {isa = PBXBuildFile; fileRef = 06EE6C5D3EE479089C83E0E0 /* BarcodeDebugDump.swift */; };
@@ -34,6 +35,7 @@
 		4278A849D87E9C842D048A24 /* BarcodeFormat.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0742DB414DD8D3F219C22612 /* BarcodeFormat.swift */; };
 		43511B5930146420BE425537 /* HistoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0CCA6A1E15990A0A17A3A585 /* HistoryView.swift */; };
 		44011F3F90E11A00D1E95043 /* LeitorQRWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = A80B140DE2DB4E1DFA04DC9C /* LeitorQRWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		475469F26649E5EC0537BEE1 /* BarcodeVerifier.swift in Sources */ = {isa = PBXBuildFile; fileRef = EB42020BD4D1A01F3392E72D /* BarcodeVerifier.swift */; };
 		484C5DF966E1E141D4354AC5 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 86FCCCAB2C22E2C7449743BD /* Assets.xcassets */; };
 		5166B87F6FFF5F157FB24C81 /* SensitivePasteboard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2CE1CFB6256EEE6FEB34A751 /* SensitivePasteboard.swift */; };
 		51F0D38402A4D249C78CBE06 /* PaywallView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA5A4A63AF62469B90E95752 /* PaywallView.swift */; };
@@ -89,6 +91,7 @@
 		BFE70D5AA0432912F60A4B57 /* TemplateRenderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 001395F7E300A8EA23D924ED /* TemplateRenderer.swift */; };
 		C4F4DFA0992E54F98D86E553 /* ImageScannerService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2BC6D2AA34EBE441692F1561 /* ImageScannerService.swift */; };
 		C5EE300B365A9DFB3C3ED4DD /* SharedCodeStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9906441AE34B2E4F4CCDF2BA /* SharedCodeStore.swift */; };
+		C6879DDBBF71D4A0ADC2FF6D /* FlowingGlowBorder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3853C7558023C7C796C16F36 /* FlowingGlowBorder.swift */; };
 		D2BB16DA00F9600DD42899E4 /* LiquidLens.metal in Sources */ = {isa = PBXBuildFile; fileRef = 5FE36704E048E1DB6BD9D674 /* LiquidLens.metal */; };
 		D41545B4C4110842DDDBD1A1 /* HistoryCardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6B7134B44F60E0A25495191F /* HistoryCardView.swift */; };
 		D4420067CAC4FD795DB0669D /* BrandMark.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78843C0804224771B1A541B3 /* BrandMark.swift */; };
@@ -98,6 +101,7 @@
 		D9F2E307052C196D41814610 /* CreateScreenBackground.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF2001D64A74E2451DEA5384 /* CreateScreenBackground.swift */; };
 		DE3A89E09839F964B31FD18E /* InfoPlist.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 641D1A8443778C4899B7A0FA /* InfoPlist.xcstrings */; };
 		E34E94C0B1DD3CABD870580C /* CodeTemplate.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE0F8FB28E9165CA173C4280 /* CodeTemplate.swift */; };
+		F1135829980845BFCAEFCD76 /* LivingQRCodeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4E94CD7FD98CF50596D99B77 /* LivingQRCodeView.swift */; };
 		F114371EFDFA7FC9CF9917B9 /* BatchScanReviewSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A2E9EFBEF32BC329D330A8A /* BatchScanReviewSheet.swift */; };
 		F2A0A515CA18F999C7FCEE9E /* Color+Hex.swift in Sources */ = {isa = PBXBuildFile; fileRef = CBA7D6B7EE772749BE7C4F7E /* Color+Hex.swift */; };
 		F2B64CD22F44F1FB1381A094 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 231FA20EB208A02F8C5FD3BE /* Theme.swift */; };
@@ -160,11 +164,13 @@
 		319278622ADEEEB03FA02D30 /* PaywallTriggerManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PaywallTriggerManager.swift; sourceTree = "<group>"; };
 		33D564D1387D42357CFC942E /* ScanResultView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScanResultView.swift; sourceTree = "<group>"; };
 		33FE2EC970022F1882450C0F /* RootTabView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootTabView.swift; sourceTree = "<group>"; };
+		3853C7558023C7C796C16F36 /* FlowingGlowBorder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FlowingGlowBorder.swift; sourceTree = "<group>"; };
 		388CCDCBF87DA6F0BD1A5730 /* ScanContent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScanContent.swift; sourceTree = "<group>"; };
 		3FC688C346C7A9B80E8214B4 /* KeyboardDismiss.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyboardDismiss.swift; sourceTree = "<group>"; };
 		4A45FE9589E53111817A0608 /* PhotoLibrary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoLibrary.swift; sourceTree = "<group>"; };
 		4CF84545620CBD5C2C6F1893 /* LegalDocumentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LegalDocumentView.swift; sourceTree = "<group>"; };
 		4E28DE144FE8605C72E3159A /* WiFiConnectorService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WiFiConnectorService.swift; sourceTree = "<group>"; };
+		4E94CD7FD98CF50596D99B77 /* LivingQRCodeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LivingQRCodeView.swift; sourceTree = "<group>"; };
 		4FDF07EF17F68919068A1D7B /* ScannerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScannerView.swift; sourceTree = "<group>"; };
 		54A2E54903A9961DDCCBFBF7 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		54C91902F185CF1863BED9B4 /* ThreatFeedStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ThreatFeedStore.swift; sourceTree = "<group>"; };
@@ -183,6 +189,7 @@
 		74F1A6CCA62DCE0EE19798EF /* QRRiskAnalyzer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QRRiskAnalyzer.swift; sourceTree = "<group>"; };
 		7737D8D3E38BD63850455FDA /* CameraPreviewView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraPreviewView.swift; sourceTree = "<group>"; };
 		78843C0804224771B1A541B3 /* BrandMark.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrandMark.swift; sourceTree = "<group>"; };
+		789A403048AFB0B59655BE72 /* CreatePlatformListView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CreatePlatformListView.swift; sourceTree = "<group>"; };
 		7D555A748D17B21BB867CE28 /* CreateType.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CreateType.swift; sourceTree = "<group>"; };
 		82D6AC4E95C2E2BFE2A3061E /* TransferDebugCheck.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TransferDebugCheck.swift; sourceTree = "<group>"; };
 		848027B153D442280419672C /* ScanAutoAction.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScanAutoAction.swift; sourceTree = "<group>"; };
@@ -226,6 +233,7 @@
 		E50C58EE2E5235C8D30B3D65 /* ScannerViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScannerViewModel.swift; sourceTree = "<group>"; };
 		E6E46908FD9906116BFADE2B /* ThreatFeedView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ThreatFeedView.swift; sourceTree = "<group>"; };
 		E95E73B6244432322DDD0E0F /* RiskHistoryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RiskHistoryView.swift; sourceTree = "<group>"; };
+		EB42020BD4D1A01F3392E72D /* BarcodeVerifier.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BarcodeVerifier.swift; sourceTree = "<group>"; };
 		ED625743045D2A7D7E34DD00 /* LanguageManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LanguageManager.swift; sourceTree = "<group>"; };
 		F0314D6042458643F8A17A2F /* SubscriptionManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SubscriptionManager.swift; sourceTree = "<group>"; };
 		F2AB6F372EBF76321A167534 /* ScanFeedback.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScanFeedback.swift; sourceTree = "<group>"; };
@@ -382,10 +390,12 @@
 				2EC1A22B2A34454207E56E72 /* CreateHeroCarouselView.swift */,
 				2FA02816EC5938F37F4F899E /* CreateHoneycombView.swift */,
 				CE8EFD709DF7A8C629D2377C /* CreateLandingView.swift */,
+				789A403048AFB0B59655BE72 /* CreatePlatformListView.swift */,
 				FF2001D64A74E2451DEA5384 /* CreateScreenBackground.swift */,
 				D263B1CCF35D69D7DF98C3F7 /* CreateStudioView.swift */,
 				7D555A748D17B21BB867CE28 /* CreateType.swift */,
 				C3D2ADD5334FB6D45DF60FB3 /* DebugLogoImage.swift */,
+				4E94CD7FD98CF50596D99B77 /* LivingQRCodeView.swift */,
 				61FB353C1EEEFD4B03EC45F6 /* QRWallpaperCanvasView.swift */,
 			);
 			path = Create;
@@ -423,6 +433,7 @@
 				DA75F2859407E1B32B06EA0E /* BarcodeThumbnail.swift */,
 				78843C0804224771B1A541B3 /* BrandMark.swift */,
 				90E9D32B4CE8E9B0765D66FA /* DesignSystem.swift */,
+				3853C7558023C7C796C16F36 /* FlowingGlowBorder.swift */,
 				89B756A93A21170887EE47ED /* GlassTabBar.swift */,
 				318A9275002C429D515A5473 /* ProCrownButton.swift */,
 				C39961A53DF10691D6B875E1 /* WrapLayout.swift */,
@@ -473,6 +484,7 @@
 				DEAA05D76524A1169CF29A43 /* BarcodeKit.swift */,
 				60AE63433515265ED7678DBD /* BarcodePrintService.swift */,
 				D80A026B86B357DB8FFA07BC /* BarcodeVectorExporter.swift */,
+				EB42020BD4D1A01F3392E72D /* BarcodeVerifier.swift */,
 				F4489B859FCB7F48341E7961 /* CameraScannerService.swift */,
 				74A9115D22F7EB427824B2D0 /* HistoryStore.swift */,
 				E4D0C83FE125A79085260ECE /* HistoryTransferService.swift */,
@@ -669,6 +681,7 @@
 				098FF57539526C2746BEDA98 /* BarcodePrintService.swift in Sources */,
 				3B62CC2A5694A8B75F270492 /* BarcodeThumbnail.swift in Sources */,
 				A2856994481E70CF66FC827E /* BarcodeVectorExporter.swift in Sources */,
+				475469F26649E5EC0537BEE1 /* BarcodeVerifier.swift in Sources */,
 				925BA9F6587D5D272C0233DA /* BatchRiskScanView.swift in Sources */,
 				F114371EFDFA7FC9CF9917B9 /* BatchScanReviewSheet.swift in Sources */,
 				D4420067CAC4FD795DB0669D /* BrandMark.swift in Sources */,
@@ -683,12 +696,14 @@
 				21E450221C9808042514BB49 /* CreateHeroCarouselView.swift in Sources */,
 				03ECD672D771D61197E1300A /* CreateHoneycombView.swift in Sources */,
 				60F5584206340DA521F92547 /* CreateLandingView.swift in Sources */,
+				284C846CA553817958C63D91 /* CreatePlatformListView.swift in Sources */,
 				D9F2E307052C196D41814610 /* CreateScreenBackground.swift in Sources */,
 				1966AB50865FD38E16B0B253 /* CreateStudioView.swift in Sources */,
 				412C1C5E466A00ACD338AB23 /* CreateType.swift in Sources */,
 				81079680EB184627C4D2A668 /* DebugLaunchOptions.swift in Sources */,
 				BCBE19425ABA862F6A517CA7 /* DebugLogoImage.swift in Sources */,
 				5F9160603E44BDDA66EDA090 /* DesignSystem.swift in Sources */,
+				C6879DDBBF71D4A0ADC2FF6D /* FlowingGlowBorder.swift in Sources */,
 				7C64317C764DD47747714786 /* GlassStyle.swift in Sources */,
 				569C85F2401024FC00C10C25 /* GlassTabBar.swift in Sources */,
 				D41545B4C4110842DDDBD1A1 /* HistoryCardView.swift in Sources */,
@@ -708,6 +723,7 @@
 				B74AE1407579048F61C4FDF1 /* LegalDocumentView.swift in Sources */,
 				BC9EF6F148FBA8F7A2A58B5C /* LeitorQRApp.swift in Sources */,
 				D2BB16DA00F9600DD42899E4 /* LiquidLens.metal in Sources */,
+				F1135829980845BFCAEFCD76 /* LivingQRCodeView.swift in Sources */,
 				83FA8DD6E6D841742F1D92B6 /* PaywallTriggerManager.swift in Sources */,
 				51F0D38402A4D249C78CBE06 /* PaywallView.swift in Sources */,
 				F42A609BF9078BCE886D5DA1 /* PhotoLibrary.swift in Sources */,

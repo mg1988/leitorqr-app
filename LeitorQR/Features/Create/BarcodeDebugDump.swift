@@ -53,6 +53,49 @@ enum BarcodeDebugDump {
     private static func dumpNewStudioStyles(into dir: URL) {
         let value = "https://exemplo.pt"
 
+        // 2026-12-11：默认样式现在自带氛围表情背景，`hasAmbientPoster` 变 true，
+        // 导出会走 composePoster。这条专盯「默认导出还能不能扫」。
+        do {
+            var style = QRCodeStyle()
+            style.backgroundEmojis = QRColorOrb.defaultAmbientEmojis
+            if let img = try? BarcodeImageGenerator.render(
+                value: value, kind: .qr, style: style, includeOuterCanvas: true
+            ), let data = img.pngData() {
+                try? data.write(to: dir.appendingPathComponent("poster_default_emoji.png"))
+            }
+            if let img = try? BarcodeImageGenerator.render(
+                value: value, kind: .qr, style: style, includeOuterCanvas: false
+            ), let data = img.pngData() {
+                try? data.write(to: dir.appendingPathComponent("poster_default_card_only.png"))
+            }
+        }
+
+        // 复刻「真实创建流程」的导出：社交类型 → 品牌图标徽章 + 默认表情背景 + 海报画布。
+        // 这是用户点保存 / 分享时真正拿到的那张图，必须单独验一遍。
+        do {
+            var style = QRCodeStyle()
+            if let instagram = CreateType(rawValue: "instagram") {
+                style.logoSource = .brand
+                style.logoTileHex = instagram.brandHex
+                let logo = BrandMarkRenderer.logo(for: instagram, side: 84, color: .black)
+                style.backgroundEmojis = QRColorOrb.defaultAmbientEmojis
+                let payload = "https://instagram.com/leitor.qr"
+                if let img = try? BarcodeImageGenerator.render(
+                    value: payload, kind: .qr, style: style, logo: logo, includeOuterCanvas: true
+                ), let data = img.pngData() {
+                    try? data.write(to: dir.appendingPathComponent("poster_real_export.png"))
+                    // 分享面板会把 PNG 转成 JPEG，并按消息尺寸缩一遍——这条路也要验。
+                    if let jpg = img.jpegData(compressionQuality: 0.7) {
+                        try? jpg.write(to: dir.appendingPathComponent("poster_real_export.jpg"))
+                    }
+                    let small = img.scaledDown(to: 1200)
+                    if let data = small.pngData() {
+                        try? data.write(to: dir.appendingPathComponent("poster_real_export_small.png"))
+                    }
+                }
+            }
+        }
+
         for shape in [DotShape.fluid, .horizontalBars, .diamond] {
             var style = QRCodeStyle()
             style.dotShape = shape

@@ -317,6 +317,18 @@ enum L10n {
         static var sectionRecent: String { LanguageManager.localized("create.section.recent", comment: "Criados recentemente") }
         static var previewLive: String { LanguageManager.localized("create.preview.live", comment: "Pré-visualização ao vivo") }
 
+        // 首页（参考 QR Studio 布局）
+        static var heroTitle: String { LanguageManager.localized("create.hero.title", comment: "Título hero da página criar") }
+        static var heroSubtitle: String { LanguageManager.localized("create.hero.subtitle", comment: "Subtítulo hero da página criar") }
+        static var sectionPopular: String { LanguageManager.localized("create.section.popular", comment: "Secção formatos populares") }
+        static var sectionMoreFormats: String { LanguageManager.localized("create.section.moreFormats", comment: "Secção outros formatos") }
+        static var hot: String { LanguageManager.localized("create.hot", comment: "Etiqueta de destaque") }
+        static var explore: String { LanguageManager.localized("create.explore", comment: "Botão explorar formatos") }
+        static var more: String { LanguageManager.localized("create.more", comment: "Botão mais plataformas") }
+        static var seeAll: String { LanguageManager.localized("create.seeAll", comment: "Botão ver todos") }
+        static var socialTagline: String { LanguageManager.localized("create.social.tagline", comment: "Legenda cartão redes sociais") }
+        static var searchPlatforms: String { LanguageManager.localized("create.searchPlatforms", comment: "Pesquisar plataformas") }
+
         // 类型名
         static var typeInstagram: String { LanguageManager.localized("create.type.instagram", comment: "Instagram") }
         static var typeTikTok: String { LanguageManager.localized("create.type.tiktok", comment: "TikTok") }
@@ -338,6 +350,7 @@ enum L10n {
         static var typeLocation: String { LanguageManager.localized("create.type.location", comment: "Localização") }
 
         // 标签与占位符
+        static var finish: String { LanguageManager.localized("create.finish", comment: "Concluir a criação do código") }
         static var websiteLabel: String { LanguageManager.localized("create.label.website", comment: "Endereço") }
         static var websitePlaceholder: String { LanguageManager.localized("create.placeholder.website", comment: "Exemplo de URL") }
         static var textLabel: String { LanguageManager.localized("create.label.text", comment: "Conteúdo") }

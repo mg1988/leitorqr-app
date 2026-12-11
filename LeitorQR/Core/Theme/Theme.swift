@@ -22,11 +22,16 @@ enum Theme {
         static let primaryFill = Color(light: 0x2449E6, dark: 0x3D63F5)
         /// 选中芯片、图标底的浅色铺底。
         static let primarySoft = Color(light: 0x2A52F0, dark: 0x7C9BFF).opacity(0.13)
+        /// 流光 / 外发光专用的一档亮蓝。只用于 `FlowingGlowBorder`、光晕这类
+        /// **纯色叠加**场景，不要拿来当文字或填充底色（对比度不够）。
+        static let primaryGlow = Color(light: 0x6E8DFF, dark: 0x9DB6FF)
 
         // 中性
         static let background = Color(light: 0xF4F6FB, dark: 0x0B0E14)
         static let surface = Color(light: 0xFFFFFF, dark: 0x151A23)
         static let surfaceElevated = Color(light: 0xFFFFFF, dark: 0x1D2330)
+        /// 深色品牌面板：创建页 Hero、少量高对比底。固定深蓝墨色，浅色模式下也不翻白。
+        static let ink = Color(light: 0x101828, dark: 0x0E1420)
         /// 输入框、分段控件、图标按钮的凹陷底。
         static let surfaceSunken = Color(light: 0xEEF1F8, dark: 0x0F131B)
         static let textPrimary = Color(light: 0x0E1320, dark: 0xF2F4F8)

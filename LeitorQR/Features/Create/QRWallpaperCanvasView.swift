@@ -15,6 +15,12 @@ struct QRWallpaperCanvasView: View {
     let style: QRCodeStyle
     /// 全屏页面时忽略安全区；嵌入历史详情卡片时设为 false，保证表情坐标严丝合缝贴合卡片尺寸。
     var ignoresSafeAreaEdges: Bool = true
+    /// 只属于编辑界面的「氛围装饰」表情（进工作室默认铺的那一层）。
+    ///
+    /// 刻意不写进 `style`：那一层不是用户选的，跟着记录存下来会把每条作品都变成
+    /// 「海报」缩略图，还会把导出图撑成一张大留白海报（码只占一半宽，扫不出来）。
+    /// 这里给它一条只活在界面上的路。
+    var decorEmojis: [String] = []
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var colorScheme
 
@@ -86,7 +92,8 @@ struct QRWallpaperCanvasView: View {
 
     var body: some View {
         let pair = style.resolvedCanvasPair
-        let emojis = style.resolvedBackgroundEmojis
+        let chosen = style.resolvedBackgroundEmojis
+        let emojis = chosen.isEmpty ? decorEmojis : chosen
         // 画布主色是样式给的，与系统外观无关；深色模式下要自己压暗，
         // 否则整页仍是浅底，而顶栏/底栏已经是深色模式的白字（读不出来）。
         let backdropPrimary = style.canvasBackdropHex(for: colorScheme, from: pair.primary)
@@ -94,7 +101,7 @@ struct QRWallpaperCanvasView: View {
         let backdropIsDark = style.canvasIsDark(for: colorScheme)
 
         ZStack {
-            if style.hasAmbientPoster {
+            if style.hasAmbientPoster || !emojis.isEmpty {
                 LinearGradient(
                     colors: [Color(hex: backdropPrimary), Color(hex: backdropSecondary)],
                     startPoint: .top,

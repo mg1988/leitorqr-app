@@ -112,9 +112,44 @@ enum DebugLaunchOptions {
         ProcessInfo.processInfo.environment["LEITORQR_CREATE_SCROLL"] == "bottom"
     }
 
+    /// `LEITORQR_LIVING_QR_WIREFRAME=1` 让创建页 Hero 动态二维码直接停在 3D 线框态，
+    /// 用于截图验收点击溶解后的结果（simctl 无法点按）。
+    static var livingQRWireframe: Bool {
+        ProcessInfo.processInfo.environment["LEITORQR_LIVING_QR_WIREFRAME"] == "1"
+    }
+
+    /// `LEITORQR_OPEN_PLATFORMS=1` 直接打开创建页「社交平台 → 更多」列表。
+    static var openPlatforms: Bool {
+        ProcessInfo.processInfo.environment["LEITORQR_OPEN_PLATFORMS"] == "1"
+    }
+
+    /// `LEITORQR_PLATFORM_OPEN=github` 打开平台列表后立即选中该平台，
+    /// 走真实的 `navigationDestination(item:)` 路径，用于验收「点行 → 进表单」这一段。
+    static var platformAutoOpen: String? {
+        guard let raw = ProcessInfo.processInfo.environment["LEITORQR_PLATFORM_OPEN"],
+              !raw.isEmpty else { return nil }
+        return raw
+    }
+
+    /// `LEITORQR_PLATFORM_QUERY=git` 预填平台列表搜索词，用于验收搜索过滤。
+    static var platformSearchQuery: String {
+        ProcessInfo.processInfo.environment["LEITORQR_PLATFORM_QUERY"] ?? ""
+    }
+
+    /// `LEITORQR_STUDIO_FINISH=1` 进工作室后自动点一次「完成」，验收「保存 → 回创建首页」这条链路。
+    static var studioFinish: Bool {
+        ProcessInfo.processInfo.environment["LEITORQR_STUDIO_FINISH"] == "1"
+    }
+
     /// `LEITORQR_STYLE_SHEET=1` 创建表单出现后立刻弹出码样式面板，用于截图验收。
     static var styleSheet: Bool {
         ProcessInfo.processInfo.environment["LEITORQR_STYLE_SHEET"] == "1"
+    }
+
+    /// `LEITORQR_EXPORT_DUMP=1` 进工作室后把「点完成/保存时真正交付的那张图」写进 Documents，
+    /// 用于命令行解码验收导出链路（含导出自检的兜底分支）。
+    static var exportDump: Bool {
+        ProcessInfo.processInfo.environment["LEITORQR_EXPORT_DUMP"] == "1"
     }
 
     /// `LEITORQR_CUSTOM_LOGO=1` 塞一张合成图片当"用户导入的图标"，
