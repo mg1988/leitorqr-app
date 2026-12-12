@@ -176,6 +176,16 @@ struct PaywallView: View {
             Spacer()
 
             if showsCloseButton {
+                // 礼品按钮：和底部「兑换代码」同一个功能——弹出兑换码 sheet。
+                Button { showOfferCodeSheet = true } label: {
+                    Image(systemName: "gift")
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(Theme.Palette.textSecondary)
+                        .frame(width: 34, height: 34)
+                }
+                .modifier(PaywallGlassButton(shape: .circle))
+                .accessibilityLabel(L10n.Paywall.gift)
+
                 // 11-27「要点很多次才关掉」：原来是在按钮的 label 上套 `.glassEffect(.interactive())`，
                 // iOS 26 上可交互玻璃会自己吃掉触摸（按压形变），Button 经常收不到点击；
                 // 而且点击区只有 34pt，低于 44pt。现在用系统 `.buttonStyle(.glass)`（点击和玻璃反馈都由系统处理），

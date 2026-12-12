@@ -891,6 +891,7 @@ enum L10n {
         static var benefitSecurity: String { LanguageManager.localized("paywall.benefit.security", comment: "Histórico e verificação de segurança") }
         static var unlockFeature: String { LanguageManager.localized("paywall.unlockFeature", comment: "Aviso de funcionalidade bloqueada") }
         static var redeemCode: String { LanguageManager.localized("paywall.redeemCode", comment: "Resgatar Código") }
+        static var gift: String { LanguageManager.localized("paywall.gift", comment: "Presente") }
         static var restoring: String { LanguageManager.localized("paywall.restoring", comment: "A restaurar") }
         static var purchaseFailed: String { LanguageManager.localized("paywall.purchase.failed", comment: "Falha na compra") }
         static var purchasePending: String { LanguageManager.localized("paywall.purchase.pending", comment: "Compra pendente") }

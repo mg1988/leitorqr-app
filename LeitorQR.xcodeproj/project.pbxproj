@@ -591,33 +591,67 @@
 			knownRegions = (
 				Base,
 				ar,
+				"ar-SA",
+				ca,
+				"ca-ES",
+				cs,
+				"cs-CZ",
 				da,
+				"da-DK",
 				de,
+				"de-AT",
+				"de-CH",
+				el,
+				"el-GR",
 				en,
 				"en-GB",
 				es,
 				"es-419",
 				fi,
+				"fi-FI",
+				fil,
+				"fil-PH",
 				fr,
 				"fr-CA",
+				gl,
+				"gl-ES",
 				he,
+				"he-IL",
 				hi,
+				hu,
+				"hu-HU",
 				id,
+				"id-ID",
 				it,
+				"it-CH",
 				ja,
+				"ja-JP",
 				ko,
+				"ko-KR",
 				ms,
+				"ms-MY",
 				nb,
+				"nb-NO",
 				nl,
+				"nl-BE",
 				pl,
+				"pl-PL",
 				"pt-BR",
 				"pt-PT",
+				ro,
+				"ro-RO",
 				ru,
+				"ru-RU",
 				sv,
+				"sv-SE",
 				th,
+				"th-TH",
 				tr,
+				"tr-TR",
 				uk,
+				"uk-UA",
 				vi,
+				"vi-VN",
 				"zh-Hans",
 				"zh-Hant",
 			);
@@ -924,7 +958,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				MARKETING_VERSION = 1.0.3;
+				MARKETING_VERSION = 1.0.4;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
@@ -988,7 +1022,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				MARKETING_VERSION = 1.0.3;
+				MARKETING_VERSION = 1.0.4;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";
