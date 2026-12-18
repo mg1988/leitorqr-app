@@ -81,7 +81,7 @@ struct ScanContent: Identifiable, Hashable {
         case .location:
             guard let url = mapActionURL(from: trimmed) else { return nil }
             return ScanExternalAction(url: url, title: L10n.Result.openInMaps, symbol: "map")
-        case .url, .text, .wifi, .contact, .event, .payment, .crypto, .barcode:
+        case .url, .text, .wifi, .contact, .event, .payment, .crypto, .barcode, .otp:
             return nil
         }
     }
@@ -171,6 +171,12 @@ struct ScanContent: Identifiable, Hashable {
         case .crypto:
             guard let crypto = CryptoPayment.parse(rawValue) else { return flat }
             return "\(crypto.currencyName) · \(crypto.shortAddress)"
+        case .otp:
+            // 只给人看发行方和账号，绝不把 otpauth 原文（含密钥）摊出来。
+            guard let account = OTPAuthURI.parse(rawValue) else { return L10n.ResultType.otp }
+            return account.accountName.isEmpty || account.issuer.isEmpty
+                ? account.displayTitle
+                : "\(account.issuer) · \(account.accountName)"
         case .email:
             let stripped = strippingMailPrefixes(flat)
             return stripped.isEmpty ? flat : stripped

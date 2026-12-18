@@ -1,49 +1,29 @@
 import SwiftUI
 
-/// 创建页背景：纯色页面底 + 极细点阵底纹（呼应二维码）。不用任何渐变（11-27 用户要求），全部静态。
+/// 创建页背景（2026-12-13 按「蓝白渐变」参考稿重做）：
+/// 顶部浅蓝 → 页面底色的竖向渐变，右上角一枚淡蓝光晕。用户本次明确要求渐变，取代 11-27 的「不用渐变」规则。
 struct CreateScreenBackground: View {
 
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         ZStack {
-            Theme.Palette.background
-                .ignoresSafeArea()
+            LinearGradient(
+                colors: colorScheme == .dark
+                    ? [Color(hex: 0x111A2E), Theme.Palette.background]
+                    : [Color(hex: 0xDCE7FF), Color(hex: 0xEEF3FD), Theme.Palette.background],
+                startPoint: .top,
+                endPoint: .center
+            )
+            .ignoresSafeArea()
 
-            // 顶部一枚很淡的蓝色光晕，给页面一个视觉重心；纯色 + 模糊，不用渐变。
             Circle()
-                .fill(Theme.Palette.primary.opacity(colorScheme == .dark ? 0.12 : 0.09))
-                .frame(width: 340, height: 340)
+                .fill(Theme.Palette.primary.opacity(colorScheme == .dark ? 0.14 : 0.10))
+                .frame(width: 320, height: 320)
                 .blur(radius: 90)
-                .offset(x: 120, y: -280)
+                .offset(x: 140, y: -300)
                 .ignoresSafeArea()
                 .allowsHitTesting(false)
-
-            Canvas { context, size in
-                let spacing: CGFloat = 26
-                let dotRadius: CGFloat = 1.0
-                let dotColor = colorScheme == .dark
-                    ? Color.white.opacity(0.04)
-                    : Color.black.opacity(0.03)
-
-                var x: CGFloat = spacing / 2
-                while x < size.width {
-                    var y: CGFloat = spacing / 2
-                    while y < size.height {
-                        let rect = CGRect(
-                            x: x - dotRadius,
-                            y: y - dotRadius,
-                            width: dotRadius * 2,
-                            height: dotRadius * 2
-                        )
-                        context.fill(Path(ellipseIn: rect), with: .color(dotColor))
-                        y += spacing
-                    }
-                    x += spacing
-                }
-            }
-            .ignoresSafeArea()
-            .allowsHitTesting(false)
         }
     }
 }

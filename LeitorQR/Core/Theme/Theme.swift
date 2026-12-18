@@ -127,6 +127,27 @@ enum Theme {
         static let iconSize: CGFloat = 20
         static let minTapTarget: CGFloat = 44
     }
+
+    /// 扫码结果的独立展示层，避免影响创建页、历史列表等现有界面。
+    enum Result {
+        static let backdrop = Color(light: 0xF4F6FB, dark: 0x050507)
+        static let surface = Color(light: 0xFFFFFF, dark: 0x121214)
+        static let surfaceHighlight = Color(light: 0xFFFFFF, dark: 0x1B1B1E)
+        static let edge = Color(light: 0xDFE4EE, dark: 0x303033)
+        static let cardRadius: CGFloat = 24
+        static let ringSize: CGFloat = 96
+        static let actionHeight: CGFloat = 54
+        static let cardPadding: CGFloat = 18
+        static let iconRadius: CGFloat = 12
+        static let heroSpacing: CGFloat = 12
+        static let heroTitle = Font.system(.title2, design: .default).weight(.semibold)
+        static let domainTitle = Font.system(.title2, design: .monospaced).weight(.bold)
+        static let settle = Animation.timingCurve(0.22, 1, 0.36, 1, duration: 0.6)
+        static let ringDraw = Animation.timingCurve(0.22, 1, 0.36, 1, duration: 0.55)
+        static let verdictDelay: Duration = .milliseconds(660)
+        static let ambient = Animation.easeOut(duration: 0.8)
+        static let ripple = Animation.easeOut(duration: 0.9)
+    }
 }
 
 // MARK: - 内容类型色板
@@ -148,6 +169,7 @@ extension ScanContentType {
         case .event: return Color(light: 0xDC7A05, dark: 0xFDB022)
         case .payment: return Color(light: 0x08834A, dark: 0x3CCB7F)
         case .crypto: return Color(light: 0xC45E04, dark: 0xF79009)
+        case .otp: return Color(light: 0x3E4784, dark: 0x8098F9)
         }
     }
 }

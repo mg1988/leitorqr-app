@@ -71,6 +71,7 @@ struct SettingsView: View {
                 Section {
                     NavigationLink {
                         SecurityCenterView()
+                            .secondaryPageChrome()
                     } label: {
                         SettingsRowLabel(
                             title: L10n.Security.title,
@@ -124,7 +125,19 @@ struct SettingsView: View {
                 // MARK: - 4. 通用（多语言与扫码反馈）
                 Section {
                     NavigationLink {
+                        AuthenticatorView()
+                            .secondaryPageChrome()
+                    } label: {
+                        SettingsRowLabel(
+                            title: L10n.ResultType.otp,
+                            systemImage: "lock.rotation",
+                            tint: ScanContentType.otp.tint
+                        )
+                    }
+
+                    NavigationLink {
                         LanguageSelectionView()
+                            .secondaryPageChrome()
                     } label: {
                         SettingsRowLabel(
                             title: L10n.Settings.language,
@@ -153,6 +166,7 @@ struct SettingsView: View {
                 Section {
                     NavigationLink {
                         LegalDocumentView(type: .privacy, isModal: false)
+                            .secondaryPageChrome()
                     } label: {
                         SettingsRowLabel(
                             title: L10n.Settings.privacy,
@@ -163,6 +177,7 @@ struct SettingsView: View {
 
                     NavigationLink {
                         LegalDocumentView(type: .terms, isModal: false)
+                            .secondaryPageChrome()
                     } label: {
                         SettingsRowLabel(
                             title: L10n.Settings.terms,
@@ -217,7 +232,12 @@ struct SettingsView: View {
             .listStyle(.insetGrouped)
             .listSectionSpacing(.compact)
             .scrollContentBackground(.hidden)
-            .screenBackground()
+            .background {
+                ZStack {
+                    Theme.Palette.background.ignoresSafeArea()
+                    SharkSwarmBackground().ignoresSafeArea()
+                }
+            }
             .navigationTitle(L10n.Settings.title)
             // 卡片在屏幕上时它就是 PRO 入口；滚走以后右上角皇冠接替。
             .toolbar {

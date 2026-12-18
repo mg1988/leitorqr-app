@@ -102,6 +102,8 @@ enum L10n {
         static var openExternal: String { LanguageManager.localized("result.openExternal", comment: "Abrir no navegador") }
         static var copy: String { LanguageManager.localized("result.copy", comment: "Copiar") }
         static var share: String { LanguageManager.localized("result.share", comment: "Partilhar") }
+        static var otpAdd: String { LanguageManager.localized("result.otp.add", comment: "Adicionar ao autenticador") }
+        static var otpAdded: String { LanguageManager.localized("result.otp.added", comment: "Já está no autenticador") }
         static var save: String { LanguageManager.localized("result.save", comment: "Guardar") }
         static var rescan: String { LanguageManager.localized("result.rescan", comment: "Ler novamente") }
         static var copied: String { LanguageManager.localized("result.copied", comment: "Copiado") }
@@ -296,6 +298,7 @@ enum L10n {
         static var event: String { LanguageManager.localized("result.type.event", comment: "Evento") }
         static var payment: String { LanguageManager.localized("result.type.payment", comment: "Pagamento") }
         static var crypto: String { LanguageManager.localized("result.type.crypto", comment: "Criptomoeda") }
+        static var otp: String { LanguageManager.localized("result.type.otp", comment: "Autenticador (2FA)") }
     }
 
     enum Source {
@@ -309,6 +312,9 @@ enum L10n {
         static var subtitle: String { LanguageManager.localized("create.subtitle", comment: "Crie o seu código QR") }
         static var add: String { LanguageManager.localized("create.add", comment: "Botão flutuante de criação livre") }
         static var customTitle: String { LanguageManager.localized("create.custom.title", comment: "Código personalizado") }
+        static var navTemplates: String { LanguageManager.localized("create.nav.templates", comment: "模板") }
+        static var navAllTemplates: String { LanguageManager.localized("create.nav.allTemplates", comment: "全部模板") }
+        static var cardTapToCreate: String { LanguageManager.localized("create.card.tapToCreate", comment: "轻点开始创建") }
 
         // 分区
         static var sectionSocial: String { LanguageManager.localized("create.section.social", comment: "Secção redes sociais") }
@@ -327,6 +333,10 @@ enum L10n {
         static var more: String { LanguageManager.localized("create.more", comment: "Botão mais plataformas") }
         static var seeAll: String { LanguageManager.localized("create.seeAll", comment: "Botão ver todos") }
         static var socialTagline: String { LanguageManager.localized("create.social.tagline", comment: "Legenda cartão redes sociais") }
+        static var popularWifiSubtitle: String { LanguageManager.localized("create.popular.wifi.subtitle", comment: "Subtítulo Wi-Fi") }
+        static var popularWebsiteSubtitle: String { LanguageManager.localized("create.popular.website.subtitle", comment: "Subtítulo Website") }
+        static var popularContactSubtitle: String { LanguageManager.localized("create.popular.contact.subtitle", comment: "Subtítulo Contacto") }
+        static var popularTextSubtitle: String { LanguageManager.localized("create.popular.text.subtitle", comment: "Subtítulo Texto") }
         static var searchPlatforms: String { LanguageManager.localized("create.searchPlatforms", comment: "Pesquisar plataformas") }
 
         // 类型名
@@ -958,6 +968,26 @@ enum L10n {
         static var termsSec4Body: String { LanguageManager.localized("legal.terms.sec4.body", comment: "Texto 4 Termos") }
         static var termsSec5Title: String { LanguageManager.localized("legal.terms.sec5.title", comment: "Secção 5 Termos") }
         static var termsSec5Body: String { LanguageManager.localized("legal.terms.sec5.body", comment: "Texto 5 Termos") }
+    }
+
+    enum Playbook {
+        static var section: String { LanguageManager.localized("playbook.section", comment: "Título da secção de coleções na página Criar") }
+        static var badge: String { LanguageManager.localized("playbook.badge", comment: "Etiqueta no topo da coleção aberta") }
+        static var formats: String { LanguageManager.localized("playbook.formats", comment: "Título da lista dentro da coleção") }
+        static var all: String { LanguageManager.localized("playbook.all", comment: "Filtro que mostra todos os formatos") }
+        static var countFormat: String { LanguageManager.localized("playbook.count", comment: "Número de formatos de uma coleção, ex.: 8 formatos") }
+        static var essentialsTitle: String { LanguageManager.localized("playbook.essentials.title", comment: "Nome da coleção azul") }
+        static var essentialsCaption: String { LanguageManager.localized("playbook.essentials.caption", comment: "Legenda da coleção azul") }
+        static var socialTitle: String { LanguageManager.localized("playbook.social.title", comment: "Nome da coleção laranja") }
+        static var socialCaption: String { LanguageManager.localized("playbook.social.caption", comment: "Legenda da coleção laranja") }
+        static var tagNetwork: String { LanguageManager.localized("playbook.tag.network", comment: "Etiqueta Wi-Fi") }
+        static var tagSite: String { LanguageManager.localized("playbook.tag.site", comment: "Etiqueta Site") }
+        static var tagContact: String { LanguageManager.localized("playbook.tag.contact", comment: "Etiqueta Contacto") }
+        static var tagText: String { LanguageManager.localized("playbook.tag.text", comment: "Etiqueta Texto") }
+        static var tagMedia: String { LanguageManager.localized("playbook.tag.media", comment: "Etiqueta Média") }
+        static var tagChat: String { LanguageManager.localized("playbook.tag.chat", comment: "Etiqueta Chat") }
+        static var tagProfile: String { LanguageManager.localized("playbook.tag.profile", comment: "Etiqueta Perfil") }
+        static var tagPlace: String { LanguageManager.localized("playbook.tag.place", comment: "Etiqueta Local") }
     }
 
     enum Onboarding {

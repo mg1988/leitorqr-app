@@ -90,7 +90,7 @@ struct SecurityCenterView: View {
         let isLocked = locked ?? !isPremium
         let row = featureRow(icon: icon, tint: tint, title: title, subtitle: subtitle, locked: isLocked)
         if !isLocked || gate == nil {
-            NavigationLink { destination() } label: { row }
+            NavigationLink { destination().secondaryPageChrome() } label: { row }
         } else {
             Button {
                 if let gate { PaywallTriggerManager.shared.triggerFeatureGate(gate) }

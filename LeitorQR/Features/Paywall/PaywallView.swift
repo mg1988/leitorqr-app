@@ -15,7 +15,7 @@ import UIKit
 /// 1. 背景必须 `.background { }`，不能作 ZStack 子视图——带 ignoresSafeArea 的背景
 ///    会把 ZStack 撑到 434pt，整组居中后两侧 20pt 边距被挤成 4pt。
 /// 2. 不用 ScrollView：内容一屏放得下，纵向 ScrollView 给内容的宽度 proposal 不稳定。
-///    小屏靠 hero 的弹性高度（84–132pt）吸收差额。
+///    小屏靠 hero 的弹性高度（84–160pt）吸收差额。
 /// 3. 标题卡 22pt + lineLimit(1)：葡语 31 字在 25pt 下要 370pt，可用只有 362pt。
 struct PaywallView: View {
 
@@ -35,8 +35,18 @@ struct PaywallView: View {
     /// 进场动画只播一次。
     @State private var appeared = false
 
+    /// DEBUG 下 `LEITORQR_HIDE_PRICE=1` 时不出价格（simctl 只能拿到兜底价，截图会误导）。
+    private var isPriceHidden: Bool {
+        #if DEBUG
+        return DebugLaunchOptions.hidePrice
+        #else
+        return false
+        #endif
+    }
+
     private var lifetimePrice: String? {
-        subscriptions.product(id: SubscriptionManager.lifetimeProductID)?.displayPrice
+        if isPriceHidden { return nil }
+        return subscriptions.product(id: SubscriptionManager.lifetimeProductID)?.displayPrice
     }
 
     /// 商品没加载出来（离线 / StoreKit 未就绪）时不显示虚构的兜底价：
@@ -60,7 +70,7 @@ struct PaywallView: View {
             // 只留一个 Spacer 时，6.3" 上会把 ~200pt 全堆在权益和买断卡之间，
             // 上半截挤成一坨、下半截空一大块（实测 92 / 105 最均衡）。
             // 用 maxHeight 而不是固定高度：小屏余量不足时自动压回去，4.7" 不受影响。
-            Spacer(minLength: 0).frame(maxHeight: 96)
+            Spacer(minLength: 0).frame(maxHeight: 150)
 
             Group {
                 if let customPreview = PaywallTriggerManager.shared.pendingPreviewImage {
@@ -68,10 +78,13 @@ struct PaywallView: View {
                         .frame(minHeight: 96, idealHeight: 146, maxHeight: 146)
                 } else {
                     PaywallTemplateFan(isRevealed: appeared, reduceMotion: reduceMotion)
-                        .frame(minHeight: 84, idealHeight: 132, maxHeight: 132)
+                        .frame(minHeight: 84, idealHeight: 160, maxHeight: 160)
                 }
             }
             .padding(.top, Theme.Spacing.xs)
+            // 深色底上模板卡偏亮、抢标题：略压亮度 + 深投影，让它沉进背景。
+            .brightness(-0.06)
+            .shadow(color: .black.opacity(0.45), radius: 24, y: 12)
             .entrance(0, appeared: appeared, reduceMotion: reduceMotion)
 
             heroHeader
@@ -82,7 +95,7 @@ struct PaywallView: View {
                 .padding(.top, Theme.Spacing.l)
                 .entrance(2, appeared: appeared, reduceMotion: reduceMotion)
 
-            Spacer(minLength: Theme.Spacing.l)
+            Spacer(minLength: Theme.Spacing.l).frame(maxHeight: 72)
 
             // 已经是会员（重装后恢复了买断、测试环境里买过）：原地换成「已解锁」，由用户点「继续」离开，
             // 不自动关闭、不显示购买按钮。
@@ -113,6 +126,7 @@ struct PaywallView: View {
         .padding(.bottom, Theme.Spacing.xs)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background { backdrop }
+        .environment(\.colorScheme, .dark)
         .navigationBarHidden(true)
         .animation(Theme.Motion.resolve(Theme.Motion.smooth, reduceMotion: reduceMotion), value: showsUnlocked)
         .sensoryFeedback(.success, trigger: showsUnlocked) { old, new in !old && new }
@@ -141,10 +155,21 @@ struct PaywallView: View {
 
     // MARK: - 背景
 
-    /// 纯色页面底（不用渐变）。
+    /// 2026-12-13 深色高级感改版：深底 + 顶部品牌蓝光晕 + 底部弱光晕，与闪屏 / 扫码页同一氛围。
+    /// 整页通过 `.environment(\.colorScheme, .dark)` 固定深色，Palette 自动取 dark 值。
     private var backdrop: some View {
-        Theme.Palette.background
-            .ignoresSafeArea()
+        ZStack {
+            Theme.Palette.background
+            RadialGradient(
+                colors: [Theme.Palette.primaryFill.opacity(0.35), .clear],
+                center: .init(x: 0.5, y: 0.12), startRadius: 0, endRadius: 420
+            )
+            RadialGradient(
+                colors: [Theme.Palette.primaryGlow.opacity(0.10), .clear],
+                center: .init(x: 0.5, y: 1.0), startRadius: 0, endRadius: 360
+            )
+        }
+        .ignoresSafeArea()
     }
 
     // MARK: - Top bar
@@ -356,6 +381,8 @@ struct PaywallView: View {
                 .contentTransition(.numericText())
                 .layoutPriority(1)
                 .animation(Theme.Motion.smooth, value: lifetimePrice)
+                .opacity(isPriceHidden ? 0 : 1)
+                .accessibilityHidden(isPriceHidden)
         }
         .padding(.horizontal, Theme.Spacing.m)
         .padding(.vertical, 14)
@@ -366,9 +393,9 @@ struct PaywallView: View {
         )
         .overlay(
             RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous)
-                .strokeBorder(Theme.Palette.primary.opacity(0.35), lineWidth: 1.5)
+                .strokeBorder(Theme.Palette.primary.opacity(0.6), lineWidth: 1.5)
         )
-        .shadow(color: Color.black.opacity(0.05), radius: 12, y: 4)
+        .shadow(color: Theme.Palette.primaryGlow.opacity(0.28), radius: 18, y: 6)
         .accessibilityElement(children: .combine)
     }
 
@@ -512,7 +539,8 @@ struct PaywallView: View {
         .font(.system(size: 12))
         .foregroundStyle(Theme.Palette.textSecondary)
         .lineLimit(1)
-        .minimumScaleFactor(0.75)
+        .minimumScaleFactor(0.9)
+        .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: .infinity)
     }
 }

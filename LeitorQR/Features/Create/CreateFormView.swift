@@ -152,6 +152,7 @@ struct CreateFormView: View {
             CreateStudioView(mode: mode, input: input, design: design) {
                 studioInput = nil
             }
+            .secondaryPageChrome()
         }
         .onAppear {
             if !appeared { appeared = true }

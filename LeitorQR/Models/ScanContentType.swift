@@ -17,6 +17,8 @@ enum ScanContentType: String, Codable, CaseIterable, Identifiable {
     case payment
     /// 加密货币支付 URI（`bitcoin:` / `ethereum:` 等）。
     case crypto
+    /// 两步验证绑定码（`otpauth://totp|hotp/`）。含密钥：不进历史、不进批量、不导出。
+    case otp
 
     var id: String { rawValue }
 
@@ -34,6 +36,7 @@ enum ScanContentType: String, Codable, CaseIterable, Identifiable {
         case .event: return L10n.ResultType.event
         case .payment: return L10n.ResultType.payment
         case .crypto: return L10n.ResultType.crypto
+        case .otp: return L10n.ResultType.otp
         }
     }
 
@@ -51,6 +54,7 @@ enum ScanContentType: String, Codable, CaseIterable, Identifiable {
         case .event: return "calendar"
         case .payment: return "eurosign.circle"
         case .crypto: return "bitcoinsign.circle"
+        case .otp: return "lock.rotation"
         }
     }
 
@@ -62,6 +66,7 @@ enum ScanContentType: String, Codable, CaseIterable, Identifiable {
         let value = rawValue.trimmingCharacters(in: .whitespacesAndNewlines)
         let lowercased = value.lowercased()
 
+        if lowercased.hasPrefix("otpauth://") { return .otp }
         if lowercased.hasPrefix("wifi:") { return .wifi }
         if lowercased.hasPrefix("mailto:") { return .email }
         // MATMSG 是 2000 年代的邮件码格式，老营销物料还在用；

@@ -1,8 +1,8 @@
 import SwiftData
 import SwiftUI
 
-/// 四个 Tab 的根容器。默认进入「Ler」，扫码优先，不做启动拦截。
-/// 用系统 TabView；付费墙是唯一的全局 fullScreenCover 覆盖层。
+/// 根容器：底栏三个页签（Criar / Histórico / Ajustes），全局悬浮一个黑色圆形扫码按钮，
+/// 点它全屏覆盖扫码页。用系统 TabView；付费墙是唯一的全局 fullScreenCover 覆盖层。
 struct RootTabView: View {
 
     enum Tab: String, Hashable, CaseIterable, Identifiable {
@@ -16,7 +16,7 @@ struct RootTabView: View {
         var title: String {
             switch self {
             case .scan: return L10n.Tab.scan
-            case .create: return L10n.Tab.create
+            case .create: return L10n.Create.navTemplates
             case .history: return L10n.Tab.history
             case .settings: return L10n.Tab.settings
             }
@@ -36,12 +36,20 @@ struct RootTabView: View {
     @EnvironmentObject private var subscriptions: SubscriptionManager
     @AppStorage(AppAppearance.storageKey) private var appearanceRaw: String = AppAppearance.system.rawValue
     @State private var selectedTab: Tab = RootTabView.initialTab
+    /// 扫码是全局悬浮按钮弹出的全屏覆盖页，不属于任何一个页签。
+    @State private var showScanner = false
+    /// 冷启动直接进扫码页只做一次。
+    @State private var didAutoPresentScanner = false
     /// 付费墙全项目只有一处呈现（下面的 fullScreenCover）。
     /// 页面里再挂 sheet 会造成两个 presentation 互相吞掉、结果页消失、相机永久暂停。
     @ObservedObject private var paywallTrigger = PaywallTriggerManager.shared
     @ObservedObject private var proPortal = ProPortal.shared
     @ObservedObject private var language = LanguageManager.shared
     @State private var hasCheckedColdLaunch = false
+    /// 当前页签栈里是否已经推进到二级页面（二级页面会隐藏页签栏，悬浮扫码按钮也一起收起）。
+    @State private var isSecondaryPageActive = false
+    /// 底部悬浮分段栏的实测高度，通过 `tabBarInset` 传给各页预留空间，避免遮挡卡片或列表。
+    @State private var tabBarHeight: CGFloat = 62
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// 首次安装盖在 TabView 上的一层：先是引导，最后一步直接切到付费墙（同一层里切换，
     /// 不先露出主页再弹）。这一层在的时候扫码页不启动相机：系统相机权限框要等用户真正看到扫码页才弹。
@@ -60,32 +68,7 @@ struct RootTabView: View {
     }
 
     var body: some View {
-        TabView(selection: $selectedTab) {
-            ScannerView(isActive: selectedTab == .scan && launchOverlay == nil)
-                .tabItem {
-                    Label(Tab.scan.title, systemImage: Tab.scan.icon)
-                }
-                .tag(Tab.scan)
-
-            CreateLandingView()
-                .tabItem {
-                    Label(Tab.create.title, systemImage: Tab.create.icon)
-                }
-                .tag(Tab.create)
-
-            HistoryView()
-                .tabItem {
-                    Label(Tab.history.title, systemImage: Tab.history.icon)
-                }
-                .tag(Tab.history)
-
-            SettingsView()
-                .tabItem {
-                    Label(Tab.settings.title, systemImage: Tab.settings.icon)
-                }
-                .tag(Tab.settings)
-        }
-        .tint(Theme.Palette.primary)
+        tabContainer
         .preferredColorScheme(currentColorScheme)
         // 引导 + 付费墙盖在 TabView 上（overlay），不用 fullScreenCover：下面已经挂着付费墙的
         // fullScreenCover，同一视图上两个全屏 presentation 会互相吞掉。
@@ -117,14 +100,14 @@ struct RootTabView: View {
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: .switchToScanTab)) { _ in
-            selectedTab = .scan
+            presentScanner()
         }
         // 小组件 / 控制中心通过 `leitorqr://scan` 回到扫码页。
         .onOpenURL { url in
             guard url.scheme?.lowercased() == "leitorqr" else { return }
             switch url.host {
             case "scan":
-                selectedTab = .scan
+                presentScanner()
             case "history":
                 selectedTab = .history
             default:
@@ -164,6 +147,10 @@ struct RootTabView: View {
             paywallTrigger.markSubscriptionRefreshCompleted(isPremium: subscriptions.isPremium)
         }
         .modifier(DebugLaunchModifier())
+        .onAppear { maybeAutoPresentScanner() }
+        .onChange(of: launchOverlay == nil) { _, ready in
+            if ready { maybeAutoPresentScanner() }
+        }
         #if DEBUG
         .fullScreenCover(isPresented: $showLanguagePicker) {
             NavigationStack { LanguageSelectionView() }
@@ -186,6 +173,73 @@ struct RootTabView: View {
         .id(language.revision)
     }
 
+    // MARK: - 页签 + 分段式悬浮底栏（右侧独立扫码按钮）
+
+    /// 三个页签复用 TabView 保持各页 NavigationStack 状态，隐藏系统原生底栏，
+    /// 由 ZStack 底部悬浮的分段式胶囊 TabBar + 右侧独立圆形扫码按钮承接导航与扫码入口。
+    /// 使用 ZStack 而非外层 safeAreaInset，确保底部安全区与底栏背后透出页面灰底与游鱼背景，不再出现白色断层。
+    private var tabContainer: some View {
+        ZStack(alignment: .bottom) {
+            Color(light: 0xF5F5F7, dark: 0x0B0E14)
+                .ignoresSafeArea()
+
+            TabView(selection: $selectedTab) {
+                CreateLandingView()
+                    .toolbar(.hidden, for: .tabBar)
+                    .tag(Tab.create)
+
+                HistoryView()
+                    .toolbar(.hidden, for: .tabBar)
+                    .tag(Tab.history)
+
+                SettingsView()
+                    .safeAreaPadding(.bottom, isSecondaryPageActive ? 0 : tabBarHeight)
+                    .toolbar(.hidden, for: .tabBar)
+                    .tag(Tab.settings)
+            }
+            .environment(\.tabBarInset, isSecondaryPageActive ? 0 : tabBarHeight)
+            .tint(Theme.Palette.primary)
+            .onPreferenceChange(SecondaryPageActiveKey.self) { isSecondaryPageActive = $0 }
+
+            if !isSecondaryPageActive {
+                FloatingSegmentedTabBar(selection: $selectedTab, onScanTap: presentScanner)
+                    .onPreferenceChange(TabBarHeightKey.self) { height in
+                        if height > 0 { tabBarHeight = height }
+                    }
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                    .allowsHitTesting(launchOverlay == nil)
+                    .accessibilityHidden(launchOverlay != nil)
+            }
+        }
+        .animation(Theme.Motion.snappy, value: isSecondaryPageActive)
+        .fullScreenCover(isPresented: $showScanner) { scannerPage }
+    }
+
+    private var scannerPage: some View {
+        ScannerView(isActive: launchOverlay == nil, onClose: dismissScanner)
+            .environment(\.layoutDirection, language.layoutDirection)
+            .environment(\.locale, language.locale)
+            .preferredColorScheme(currentColorScheme)
+    }
+
+    private func presentScanner() {
+        showScanner = true
+    }
+
+    private func dismissScanner() {
+        showScanner = false
+    }
+
+    /// 冷启动像以前一样直接进入扫码页（全屏）。引导 / 付费墙盖着的时候不弹；
+    /// 截图自动化只有在明确要求 startTab=scan 时才自动打开，免得把要验收的页签挡住。
+    private func maybeAutoPresentScanner() {
+        guard !didAutoPresentScanner, launchOverlay == nil, RootTabView.startsOnScanner else { return }
+        didAutoPresentScanner = true
+        DispatchQueue.main.async {
+            withAnimation(Theme.Motion.smooth) { showScanner = true }
+        }
+    }
+
     private static var shouldShowOnboarding: Bool {
         #if DEBUG
         // LEITORQR_ONBOARDING=1 强制显示；其他截图 / 自动化参数一律跳过，免得每张截图都拍到引导。
@@ -204,7 +258,7 @@ struct RootTabView: View {
     /// 「啥也没干就跳到首页」就是之前的自动收起）。
     private func finishOnboarding() {
         UserDefaults.standard.set(true, forKey: OnboardingView.completedKey)
-        selectedTab = .scan
+        selectedTab = .create
         let knownPremium = subscriptions.hasCompletedInitialRefresh && subscriptions.isPremium
         if !knownPremium {
             paywallTrigger.noteOnboardingPaywallShown()
@@ -232,10 +286,19 @@ struct RootTabView: View {
     private static var initialTab: Tab {
         #if DEBUG
         if let raw = DebugLaunchOptions.startTab, let tab = Tab(rawValue: raw) {
-            return tab
+            // 扫码已不是页签：落到 Criar，再由 startsOnScanner 冷启动弹出扫码页。
+            return tab == .scan ? .create : tab
         }
         #endif
-        return .scan
+        return .create
+    }
+
+    /// 是否在冷启动后直接打开全屏扫码页（保持「扫码优先」的旧体验）。
+    private static var startsOnScanner: Bool {
+        #if DEBUG
+        if DebugLaunchOptions.isAutomation { return DebugLaunchOptions.startTab == "scan" }
+        #endif
+        return true
     }
 }
 

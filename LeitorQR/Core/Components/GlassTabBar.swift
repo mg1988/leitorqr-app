@@ -9,7 +9,7 @@ struct TabBarHeightKey: PreferenceKey {
     }
 }
 
-/// 底栏占用的底部高度环境变量（UITabBarController 原生接管 safe area，默认 0）。
+/// 底栏占用的底部高度环境变量。
 private struct TabBarInsetKey: EnvironmentKey {
     static let defaultValue: CGFloat = 0
 }
@@ -22,58 +22,34 @@ extension EnvironmentValues {
 }
 
 extension View {
-    /// 方案 A（UITabBarController 接管）：
-    /// 系统原生 UITabBar 会自动计算并下发底部 safeAreaInsets，ScrollView 与 List
-    /// 自然停靠并支持穿透底栏折射，不再需要手动插入空白占位。
     func floatingTabBarInset() -> some View {
         self
     }
 }
 
-/// 方案 A：Telegram / Apple 原生级全宽贴底液态玻璃底栏（Edge-to-Edge Liquid Glass TabBar）
+/// 底部悬浮分段式 TabBar + 右侧独立圆形扫码按钮。
 ///
-/// 核心工业设计：
-/// 1. **全宽贴底（Edge-to-Edge）**：
-///    完全抛弃浮动胶囊孤岛，屏幕从左到右 100% 铺满，背景穿透 Home Indicator 直达屏幕最底端。
-/// 2. **原生大面积超薄折射毛玻璃（.ultraThinMaterial）**：
-///    页面内容向下滚动时，整片底部 83pt 区域呈现大面积、细腻、丝滑的高透光折射，与 Telegram 完全一致。
-/// 3. **0.33pt 视网膜级顶边发丝线（Hairline Divider）**：
-///    顶边仅保留 0.33pt 极细微反光线，极致内敛，区分内容与功能底栏。
-/// 4. **纯正 Apple 原生极简交互（无多余肥皂块）**：
-///    选中 Tab 呈现饱满品牌色（或扫描深色底下的纯白），带自然微弹缩放与轻柔触感反馈。
-struct GlassTabBar: View {
+/// 说明：系统原生 `Picker(.segmented)`（UISegmentedControl）无法同时显示图标与文字，
+/// 这里用 SwiftUI 自定义分段胶囊控件，保留分段选择器的滑块切换手感，同时完整支持「图标 + 文字」。
+struct FloatingSegmentedTabBar: View {
 
     @Binding var selection: RootTabView.Tab
-    /// 底栏背后是否为深色画面（如扫描页摄像头画面）。
-    var overDarkBackdrop: Bool = false
+    let onScanTap: () -> Void
 
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorScheme) private var colorScheme
+    @Namespace private var pillNamespace
 
-    private let tabs = RootTabView.Tab.allCases
-    private let barInteractiveHeight: CGFloat = 49
+    private let tabs: [RootTabView.Tab] = [.create, .history, .settings]
+    private let barHeight: CGFloat = 54
 
     var body: some View {
-        VStack(spacing: 0) {
-            // 顶边 0.33pt 极细发丝分隔线（Telegram 标配）
-            hairlineDivider
-
-            // 4 个 Tab 交互单元
-            HStack(spacing: 0) {
-                ForEach(tabs) { tab in
-                    tabButton(tab)
-                }
-            }
-            .frame(height: barInteractiveHeight)
-            .padding(.top, 4)
-            .padding(.bottom, 2)
+        HStack(spacing: 10) {
+            segmentedPill
+            scanButton
         }
-        .frame(maxWidth: .infinity)
-        .background {
-            // 全屏大面积液态毛玻璃底衬（连同底部安全区一并铺满）
-            liquidGlassBackdrop
-        }
-        // 连续拖拽手势：依然支持在底栏上按住横滑实时切换 Tab
-        .gesture(dragGesture)
+        .padding(.horizontal, 24)
+        .padding(.top, 4)
+        .padding(.bottom, 4)
         .background {
             GeometryReader { proxy in
                 Color.clear
@@ -82,94 +58,143 @@ struct GlassTabBar: View {
         }
     }
 
-    // MARK: - 顶边 0.33pt 发丝分割线
+    // MARK: - 左侧分段式胶囊 TabBar（支持图标 + 文字 + 滑动切换）
 
-    private var hairlineDivider: some View {
-        Rectangle()
-            .fill(
-                overDarkBackdrop
-                    ? Color.white.opacity(0.16)
-                    : Color.black.opacity(0.10)
+    private var segmentedPill: some View {
+        GeometryReader { proxy in
+            HStack(spacing: 0) {
+                ForEach(tabs) { tab in
+                    segmentButton(for: tab)
+                }
+            }
+            .padding(4)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(pillBackground)
+            .overlay(
+                Capsule(style: .continuous)
+                    .strokeBorder(
+                        colorScheme == .dark
+                            ? Color.white.opacity(0.10)
+                            : Color.black.opacity(0.06),
+                        lineWidth: 0.8
+                    )
             )
-            .frame(height: 0.33)
+            .shadow(
+                color: Color.black.opacity(colorScheme == .dark ? 0.30 : 0.08),
+                radius: 14,
+                x: 0,
+                y: 5
+            )
+            .gesture(
+                DragGesture(minimumDistance: 10)
+                    .onChanged { value in
+                        let width = max(proxy.size.width, 1)
+                        let slot = width / CGFloat(tabs.count)
+                        let idx = max(0, min(Int(value.location.x / slot), tabs.count - 1))
+                        let target = tabs[idx]
+                        if selection != target {
+                            withAnimation(Theme.Motion.snappy) {
+                                selection = target
+                            }
+                            UISelectionFeedbackGenerator().selectionChanged()
+                        }
+                    }
+            )
+        }
+        .frame(height: barHeight)
     }
 
-    // MARK: - 全屏贴底液态毛玻璃底衬（贯穿 Home Indicator）
-
-    private var liquidGlassBackdrop: some View {
-        ZStack {
-            // A. 原生超薄折射材质
-            Rectangle()
+    @ViewBuilder
+    private var pillBackground: some View {
+        if #available(iOS 26.0, *) {
+            Capsule(style: .continuous)
+                .fill(.regularMaterial)
+                .overlay(
+                    Capsule(style: .continuous)
+                        .fill(colorScheme == .dark ? Color(hex: 0x151820).opacity(0.65) : Color.white.opacity(0.75))
+                )
+        } else {
+            Capsule(style: .continuous)
                 .fill(.ultraThinMaterial)
-
-            // B. 极简微洗色（透出底层色彩，绝不发灰发糊）
-            Rectangle()
-                .fill(
-                    overDarkBackdrop
-                        ? Color.black.opacity(0.15)
-                        : Color.white.opacity(0.35)
+                .overlay(
+                    Capsule(style: .continuous)
+                        .fill(colorScheme == .dark ? Color(hex: 0x151820).opacity(0.78) : Color.white.opacity(0.86))
                 )
         }
-        .ignoresSafeArea(edges: .bottom)
     }
 
-    // MARK: - Tab 项单元（点击即切换，带轻触感）
-
-    private func tabButton(_ tab: RootTabView.Tab) -> some View {
+    private func segmentButton(for tab: RootTabView.Tab) -> some View {
         let isSelected = selection == tab
 
         return Button {
-            withAnimation(.spring(response: 0.28, dampingFraction: 0.70)) {
+            guard selection != tab else { return }
+            withAnimation(Theme.Motion.snappy) {
                 selection = tab
             }
             UIImpactFeedbackGenerator(style: .light).impactOccurred(intensity: 0.6)
         } label: {
-            // spacing 4 而不是 3：泰语/印地语的字形上伸部分更高，
-            // 3pt 时文字会贴到图标下沿。
-            VStack(spacing: 4) {
-                tabIcon(for: tab, isSelected: isSelected)
-                    .frame(height: 22)
-                    .scaleEffect(isSelected ? 1.08 : 1.0)
+            ZStack {
+                if isSelected {
+                    Capsule(style: .continuous)
+                        .fill(
+                            colorScheme == .dark
+                                ? Color.white.opacity(0.15)
+                                : Color.black.opacity(0.08)
+                        )
+                        .matchedGeometryEffect(id: "segmented_tab_indicator", in: pillNamespace)
+                }
 
-                Text(tab.title)
-                    .font(.system(size: 10, weight: isSelected ? .semibold : .medium))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
+                VStack(spacing: 2) {
+                    tabIcon(for: tab, isSelected: isSelected)
+                        .frame(height: 18)
+
+                    Text(tab.title)
+                        .font(.system(size: 10, weight: isSelected ? .semibold : .medium))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.78)
+                }
+                .foregroundStyle(
+                    isSelected
+                        ? (colorScheme == .dark ? Color.white : Color(hex: 0x0D0D0F))
+                        : Theme.Palette.textSecondary
+                )
             }
-            .foregroundStyle(
-                isSelected
-                    ? (overDarkBackdrop ? Color.white : Theme.Palette.primary)
-                    : (overDarkBackdrop ? Color.white.opacity(0.55) : Theme.Palette.textSecondary)
-            )
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .contentShape(Rectangle())
+            .contentShape(Capsule())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(tab.title)
         .accessibilityAddTraits(isSelected ? [.isSelected] : [])
     }
 
-    // MARK: - 连续跟手拖拽手势（支持按住底栏横向滑动切换）
+    // MARK: - 右侧独立圆形扫码按钮
 
-    private var dragGesture: some Gesture {
-        DragGesture(minimumDistance: 12)
-            .onChanged { value in
-                let totalWidth = UIScreen.main.bounds.width
-                let slotWidth = totalWidth / CGFloat(tabs.count)
-                let rawIndex = Int(value.location.x / slotWidth)
-                let targetIndex = max(0, min(rawIndex, tabs.count - 1))
-                let targetTab = tabs[targetIndex]
-
-                if selection != targetTab {
-                    withAnimation(.spring(response: 0.28, dampingFraction: 0.70)) {
-                        selection = targetTab
+    private var scanButton: some View {
+        Button(action: onScanTap) {
+            ZStack {
+                Circle()
+                    .fill(colorScheme == .dark ? Color.white : Color(hex: 0x0D0D0F))
+                    .frame(width: barHeight, height: barHeight)
+                    .overlay {
+                        Circle()
+                            .strokeBorder(
+                                colorScheme == .dark
+                                    ? Color.black.opacity(0.12)
+                                    : Color.white.opacity(0.14),
+                                lineWidth: 1
+                            )
                     }
-                    UISelectionFeedbackGenerator().selectionChanged()
-                }
-            }
-    }
+                    .shadow(color: Color.black.opacity(0.20), radius: 12, x: 0, y: 5)
 
-    // MARK: - 纯矢量 Tab 图标
+                Image(systemName: "qrcode.viewfinder")
+                    .font(.system(size: 21, weight: .semibold))
+                    .foregroundStyle(colorScheme == .dark ? Color(hex: 0x0D0D0F) : .white)
+            }
+            .contentShape(Circle())
+        }
+        .buttonStyle(PressableButtonStyle(scale: 0.92))
+        .accessibilityLabel(RootTabView.Tab.scan.title)
+    }
 
     @ViewBuilder
     private func tabIcon(for tab: RootTabView.Tab, isSelected: Bool) -> some View {
@@ -186,10 +211,20 @@ struct GlassTabBar: View {
     }
 }
 
+/// 兼容旧引用的全宽毛玻璃底栏（保留定义以防外部 Preview / 工具引用）。
+struct GlassTabBar: View {
+    @Binding var selection: RootTabView.Tab
+    var overDarkBackdrop: Bool = false
+
+    var body: some View {
+        FloatingSegmentedTabBar(selection: $selection, onScanTap: {})
+    }
+}
+
 #Preview {
     VStack {
         Spacer()
-        GlassTabBar(selection: .constant(.history))
+        FloatingSegmentedTabBar(selection: .constant(.create), onScanTap: {})
     }
-    .background(Theme.Palette.background)
+    .background(Color(hex: 0xF5F5F7))
 }

@@ -4,9 +4,7 @@ import UIKit
 
 /// 单条结果详情（sheet）。
 ///
-/// 2026-11-27 重构：没有导航标题，只有右上角一枚关闭钮（iOS 26 自动是玻璃）。
-/// 正文由 `ScanResultContent(pinsActions: true)` 自己滚动，操作栏钉在底部，
-/// 默认高度下主操作永远在拇指区。
+/// 正文独立滚动，操作栏固定在拇指区。默认展开，域名与风险信息可以一起看清。
 struct ScanResultView: View {
     let content: ScanContent
     /// 刚扫到的结果（区别于从历史点进来的）。为 true 时播放入场动画并显示「已存历史」。
@@ -14,18 +12,12 @@ struct ScanResultView: View {
 
     @Environment(\.dismiss) private var dismiss
 
-    /// 出商店图时用 `LEITORQR_SHEET_LARGE=1` 直接以全高呈现：
-    /// 默认的 64% 高度会让内容下方留一大片空白，放进商店图里像是页面没做完。
-    @State private var detent: PresentationDetent = {
-        #if DEBUG
-        if DebugLaunchOptions.sheetLarge { return .large }
-        #endif
-        return .fraction(0.64)
-    }()
+    @State private var detent: PresentationDetent = .large
 
     var body: some View {
         NavigationStack {
             ScanResultContent(content: content, justScanned: justScanned, canRescan: true, pinsActions: true)
+                .navigationTitle(L10n.Result.title)
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .topBarTrailing) {
@@ -33,12 +25,15 @@ struct ScanResultView: View {
                             Image(systemName: "xmark")
                                 .font(.system(size: 15, weight: .semibold))
                         }
+                        .tint(Theme.Palette.textSecondary)
                         .accessibilityLabel(L10n.Common.close)
                     }
                 }
         }
+        .preferredColorScheme(.dark)
         .presentationDetents([.fraction(0.64), .large], selection: $detent)
         .presentationDragIndicator(.visible)
+        .presentationCornerRadius(Theme.Radius.sheet)
         .modifier(ResultSheetBackground())
     }
 }
@@ -90,20 +85,16 @@ struct ScanResultListView: View {
                 }
             }
         }
+        .preferredColorScheme(.dark)
         .presentationDetents([.large])
         .modifier(ResultSheetBackground())
     }
 }
 
-/// 结果 sheet 的底。iOS 26 起 sheet 自带液态玻璃，不能再铺不透明底（会把玻璃盖死）；
-/// 低版本没有玻璃，铺一层页面底色，让白色卡片有层次。
+/// 内容层使用稳定的墨色背景，玻璃仅留给悬浮控件，避免相机画面透进来影响阅读。
 private struct ResultSheetBackground: ViewModifier {
     func body(content: Content) -> some View {
-        if #available(iOS 26.0, *) {
-            content
-        } else {
-            content.presentationBackground(Theme.Palette.background)
-        }
+        content.presentationBackground(Theme.Result.backdrop)
     }
 }
 
@@ -119,9 +110,12 @@ struct ScanResultContent: View {
     var pinsActions: Bool = false
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     /// 入场：判定环从 0 画到 1，各段「对焦」进场。只在刚扫到时播放。
     @State private var entered = false
     @State private var ringProgress: CGFloat = 0
+    @State private var verdictRevealed = false
+    @State private var presentedContentID: UUID?
 
     @Environment(\.modelContext) private var modelContext
     @EnvironmentObject private var subscriptions: SubscriptionManager
@@ -132,6 +126,7 @@ struct ScanResultContent: View {
     @State private var copyPasswordTask: Task<Void, Never>?
     @State private var stampVisible = false
     @State private var isConnectingWiFi = false
+    @State private var otpBound = false
     @State private var wifiAlert: WiFiJoinAlert?
     @State private var trustedHosts = RiskStore.whitelist
 
@@ -187,6 +182,10 @@ struct ScanResultContent: View {
         return SEPAPayment.parse(content.rawValue)
     }
 
+    private var parsedOTP: OTPAccount? {
+        content.type == .otp ? OTPAuthURI.parse(content.rawValue) : nil
+    }
+
     private var parsedCrypto: CryptoPayment? {
         guard content.type == .crypto else { return nil }
         return CryptoPayment.parse(content.rawValue)
@@ -208,19 +207,26 @@ struct ScanResultContent: View {
                 ScrollView {
                     mainColumn
                         .padding(.horizontal, Theme.Spacing.pageMargin)
-                        .padding(.top, Theme.Spacing.xxs)
+                        .padding(.top, Theme.Spacing.xs)
                         .padding(.bottom, Theme.Spacing.l)
                 }
                 .scrollBounceBehavior(.basedOnSize)
+                .scrollIndicators(.hidden)
                 .modifier(
                     BottomActionBar {
                         actionBar
                             .padding(.horizontal, Theme.Spacing.pageMargin)
                             .padding(.top, Theme.Spacing.s)
-                            .padding(.bottom, Theme.Spacing.xs)
+                            .padding(.bottom, Theme.Spacing.m)
                             .focusIn(3, active: isEntered, reduceMotion: reduceMotion)
                     }
                 )
+                .background {
+                    Theme.Result.backdrop.ignoresSafeArea()
+                        .overlay(alignment: .top) {
+                            ResultAmbientGlow(color: verdictColor, lit: isEntered, reduceMotion: reduceMotion)
+                        }
+                }
             } else {
                 VStack(alignment: .leading, spacing: Theme.Spacing.l) {
                     mainColumn
@@ -228,10 +234,21 @@ struct ScanResultContent: View {
                 }
             }
         }
-        .onAppear(perform: runEntrance)
+        .task(id: content.id) { await runEntrance() }
+        .onChange(of: reduceMotion) { _, reduced in
+            if reduced {
+                entered = true
+                ringProgress = 1
+                verdictRevealed = true
+                stampVisible = true
+            }
+        }
         // 计数放在 onDisappear：放 onAppear 会在第 3 次扫描时把 count 顶到 3，
         // 触发 body 重算，提示当场闪一下就消失。
         .onDisappear {
+            resetTask?.cancel()
+            copyPasswordTask?.cancel()
+            copyFieldTask?.cancel()
             if justScanned && !subscriptions.isPremium {
                 proHintCount += 1
             }
@@ -315,12 +332,38 @@ struct ScanResultContent: View {
         }
     }
 
-    private func runEntrance() {
-        guard animatesEntrance, !entered else { return }
-        // sheet 正在升起：内容跟着「对焦」进场，判定环随后画完一圈。
-        entered = true
-        withAnimation(Theme.Motion.draw.delay(0.18)) {
+    @MainActor
+    private func runEntrance() async {
+        guard animatesEntrance else {
+            entered = true
             ringProgress = 1
+            verdictRevealed = true
+            stampVisible = true
+            return
+        }
+        guard presentedContentID != content.id else { return }
+        presentedContentID = content.id
+        // 同一容器换结果时重新入场；先提交初始帧，避免 sheet 出现时动画已跳到末帧。
+        var transaction = Transaction()
+        transaction.disablesAnimations = true
+        withTransaction(transaction) {
+            entered = false
+            ringProgress = 0
+            verdictRevealed = false
+            stampVisible = false
+        }
+        do { try await Task.sleep(for: .milliseconds(70)) } catch { return }
+        guard !Task.isCancelled, !reduceMotion else { return }
+        entered = true
+        withAnimation(Theme.Result.ringDraw.delay(0.08)) {
+            ringProgress = 1
+        }
+        // 等描绘真正结束后再揭示结论，避免「还在检查，已出现结论」的时序。
+        do { try await Task.sleep(for: Theme.Result.verdictDelay) } catch { return }
+        guard !Task.isCancelled else { return }
+        withAnimation(Theme.Motion.resolve(Theme.Motion.success, reduceMotion: reduceMotion)) {
+            verdictRevealed = true
+            stampVisible = true
         }
     }
 
@@ -329,54 +372,59 @@ struct ScanResultContent: View {
     /// 居中的头部：判定环里是类型图标，环的颜色就是结论（网址 = 风险等级，其余 = 类型色）；
     /// 下面一行元信息，再下面是最重要的那一句（域名 / Wi-Fi 名 / 姓名 / 日程标题…）。
     private var hero: some View {
-        VStack(spacing: Theme.Spacing.s) {
+        VStack(spacing: Theme.Result.heroSpacing) {
             VerdictRing(
                 type: content.type,
                 ringColor: verdictColor,
                 badgeSymbol: verdictBadge,
-                progress: animatesEntrance ? ringProgress : 1
+                progress: animatesEntrance ? ringProgress : 1,
+                revealed: verdictRevealed || !animatesEntrance,
+                animates: animatesEntrance
             )
+            .sensoryFeedback(.impact(weight: .light), trigger: verdictRevealed) { _, new in justScanned && new }
 
-            VStack(spacing: 6) {
-                Text(metaLine)
-                    .font(.footnote.weight(.medium))
-                    .foregroundStyle(Theme.Palette.textSecondary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
+            VStack(spacing: Theme.Spacing.s) {
+                resultMetadata
 
                 Text(heroTitle)
                     .font(
-                        content.type == .url
-                            ? .system(size: 24, weight: .bold, design: .monospaced)
-                            : .system(size: 26, weight: .bold)
+                        content.type == .url ? Theme.Result.domainTitle : Theme.Result.heroTitle
                     )
                     .foregroundStyle(Theme.Palette.textPrimary)
                     .multilineTextAlignment(.center)
-                    .lineLimit(3)
-                    .minimumScaleFactor(0.7)
                     .textSelection(.enabled)
                     .fixedSize(horizontal: false, vertical: true)
             }
 
-            if justScanned {
+            if justScanned && content.type != .otp {
                 savedStamp
             }
         }
         .frame(maxWidth: .infinity)
         .padding(.top, Theme.Spacing.xs)
+        .padding(.bottom, Theme.Spacing.s)
     }
 
     /// 头部大标题：网址显示真实域名（等宽，quishing 的核心就是让人看清真实目标），其余用解析后的一句话。
     private var heroTitle: String {
         if content.type == .url, let host = content.displayHost { return host }
+        // 长文本留在正文里完整阅读，头部只承担标题，避免重复两遍整段内容。
+        if content.type == .text { return content.type.localizedName }
         let summary = content.readableSummary.trimmingCharacters(in: .whitespacesAndNewlines)
         return summary.isEmpty ? content.type.localizedName : summary
     }
 
-    private var metaLine: String {
-        [content.type.localizedName, content.barcodeFormat?.displayName, content.source.localizedName]
-            .compactMap { $0 }
-            .joined(separator: " · ")
+    private var resultMetadata: some View {
+        Text([content.type.localizedName, formatAndSource].joined(separator: " · "))
+            .foregroundStyle(Theme.Palette.textSecondary)
+            .multilineTextAlignment(.center)
+            .font(.caption.weight(.medium))
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private var formatAndSource: String {
+        [content.barcodeFormat?.displayName, content.source.localizedName]
+            .compactMap { $0 }.joined(separator: " · ")
     }
 
     /// 网址的风险等级（白名单命中按低风险算）；其余类型为 nil。
@@ -406,29 +454,26 @@ struct ScanResultContent: View {
                 Circle()
                     .fill(Theme.Palette.success)
                     .frame(width: 14, height: 14)
-                    .scaleEffect(stampVisible ? 1 : 0.4)
+                    .scaleEffect(stampVisible || reduceMotion ? 1 : 0.4)
                 CheckmarkMark(size: 8)
                     .foregroundStyle(Color.white)
             }
             Text(L10n.Result.savedToHistory)
         }
-        .font(Theme.Typography.caption.weight(.medium))
-        .foregroundStyle(Theme.Palette.successText)
+        .font(.caption.weight(.medium))
+        .foregroundStyle(Theme.Palette.textSecondary)
         .padding(.horizontal, Theme.Spacing.xs)
         .padding(.vertical, 5)
-        .background(Theme.Palette.success.opacity(0.14), in: Capsule())
+        .background(Theme.Palette.success.opacity(0.06), in: Capsule())
         .opacity(stampVisible ? 1 : 0)
-        .offset(y: stampVisible ? 0 : -6)
-        .onAppear {
-            withAnimation(Theme.Motion.success.delay(0.15)) {
-                stampVisible = true
-            }
-        }
+        .offset(y: stampVisible || reduceMotion ? 0 : -6)
     }
 
     private var contentCard: some View {
         Group {
-            if let network = parsedWiFi {
+            if let account = parsedOTP {
+                otpCodeCard(account)
+            } else if let network = parsedWiFi {
                 wifiCard(network)
             } else if let card = parsedContact {
                 contactCard(card)
@@ -443,6 +488,75 @@ struct ScanResultContent: View {
             } else {
                 genericContentCard
             }
+        }
+    }
+
+    /// 验证器码：像系统相机交给「密码」App 一样，扫到即自动添加，并直接显示实时动态码。
+    private func otpCodeCard(_ account: OTPAccount) -> some View {
+        TimelineView(.periodic(from: .now, by: 1)) { context in
+            let code = OTPGenerator.code(for: account, at: context.date)
+            let remaining = OTPGenerator.secondsRemaining(for: account, at: context.date)
+            let fraction = Double(remaining) / Double(max(1, account.period))
+            Button { copyOTPCode(code) } label: {
+                HStack(spacing: Theme.Spacing.s) {
+                    VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
+                        Text(L10n.ResultType.otp)
+                            .font(Theme.Typography.caption)
+                            .foregroundStyle(Theme.Palette.textSecondary)
+                        Text(groupedOTP(code))
+                            .font(.system(size: 34, weight: .semibold, design: .monospaced))
+                            .foregroundStyle(account.kind == .totp && remaining <= 5 ? Color.red : Theme.Palette.primary)
+                            .contentTransition(.numericText())
+                    }
+                    Spacer()
+                    if didCopy {
+                        Image(systemName: "checkmark.circle.fill")
+                            .font(.title2)
+                            .foregroundStyle(.green)
+                    } else if account.kind == .totp {
+                        ZStack {
+                            Circle().stroke(Theme.Palette.textSecondary.opacity(0.2), lineWidth: 3)
+                            Circle().trim(from: 0, to: fraction)
+                                .stroke(Theme.Palette.primary, style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                                .rotationEffect(.degrees(-90))
+                            Text("\(remaining)")
+                                .font(.caption.monospacedDigit())
+                                .foregroundStyle(Theme.Palette.textSecondary)
+                        }
+                        .frame(width: 36, height: 36)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(L10n.Result.copy)
+        }
+        .modifier(ResultCardSurface())
+        .task { autoBindOTP(account) }
+    }
+
+    private func groupedOTP(_ code: String) -> String {
+        guard code.count == 6 else { return code }
+        return String(code.prefix(3)) + " " + String(code.suffix(3))
+    }
+
+    /// 刚扫到就写入 Keychain；同一账号已存在则只标记为已添加，不重复写。
+    private func autoBindOTP(_ account: OTPAccount) {
+        guard justScanned, !otpBound else { return }
+        if OTPKeychainStore.contains(account) { otpBound = true; return }
+        otpBound = OTPKeychainStore.save(account)
+    }
+
+    /// 动态码走敏感剪贴板（仅本机、会过期），不经过 Handoff。
+    private func copyOTPCode(_ code: String) {
+        SensitivePasteboard.copy(code)
+        withAnimation(Theme.Motion.fade) { didCopy = true }
+        resetTask?.cancel()
+        resetTask = Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 1_600_000_000)
+            guard !Task.isCancelled else { return }
+            withAnimation(Theme.Motion.fade) { didCopy = false }
         }
     }
 
@@ -498,7 +612,7 @@ struct ScanResultContent: View {
                         Image(systemName: didCopyPassword ? "checkmark" : "doc.on.doc")
                             .font(.system(size: 13, weight: .semibold))
                             .foregroundStyle(didCopyPassword ? Theme.Palette.success : Theme.Palette.primary)
-                            .frame(width: 28, height: 24)
+                            .frame(width: Theme.Layout.minTapTarget, height: Theme.Layout.minTapTarget)
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
@@ -514,7 +628,7 @@ struct ScanResultContent: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 2)
         }
-        .card()
+        .modifier(ResultCardSurface())
     }
 
     private func wifiRow(_ title: String, value: String) -> some View {
@@ -607,7 +721,7 @@ struct ScanResultContent: View {
             Image(systemName: copiedField == key ? "checkmark" : "doc.on.doc")
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(copiedField == key ? Theme.Palette.success : Theme.Palette.primary)
-                .frame(width: 28, height: 24)
+                .frame(width: Theme.Layout.minTapTarget, height: Theme.Layout.minTapTarget)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -632,7 +746,7 @@ struct ScanResultContent: View {
                 infoField(L10n.Result.contactOrg, value: card.organization)
             }
         }
-        .card()
+        .modifier(ResultCardSurface())
     }
 
     /// 日程：时间必须写清楚，用户点「加入日历」前得知道会不会冲突。
@@ -652,7 +766,7 @@ struct ScanResultContent: View {
                 infoField(L10n.Result.eventLocationField, value: event.location)
             }
         }
-        .card()
+        .modifier(ResultCardSurface())
     }
 
     /// 欧洲账单付款码。iOS 起不了 SEPA 转账（没有开放银行接口），
@@ -680,7 +794,7 @@ struct ScanResultContent: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 2)
         }
-        .card()
+        .modifier(ResultCardSurface())
     }
 
     /// 加密地址：地址长且不可逆，抄错一位钱就没了，所以整段等宽展示 + 一键复制。
@@ -696,7 +810,7 @@ struct ScanResultContent: View {
                 infoField(L10n.Result.cryptoAmount, value: crypto.amount)
             }
         }
-        .card()
+        .modifier(ResultCardSurface())
     }
 
     /// 邮件码：收件人 / 主题 / 正文。正文可能很长，允许换行。
@@ -712,7 +826,7 @@ struct ScanResultContent: View {
                 infoField(L10n.Result.mailBody, value: mail.body)
             }
         }
-        .card()
+        .modifier(ResultCardSurface())
     }
 
     private func dateText(_ date: Date) -> String {
@@ -723,25 +837,29 @@ struct ScanResultContent: View {
         return formatter.string(from: date)
     }
 
-    private var genericContentCard: some View {
-        VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
-            Text(L10n.Result.contentLabel)
-                .font(Theme.Typography.caption)
-                .foregroundStyle(Theme.Palette.textSecondary)
+    // 验证器码的原文带 TOTP 密钥：界面上只显示打码后的版本，防止旁观或截图泄露。
+    private var displayedRawValue: String {
+        guard content.type == .otp else { return content.rawValue }
+        return content.rawValue.replacingOccurrences(
+            of: "(?i)(secret=)[^&]*", with: "$1••••••••", options: .regularExpression
+        )
+    }
 
-            Text(content.rawValue)
+    private var genericContentCard: some View {
+        VStack(alignment: .leading, spacing: Theme.Spacing.s) {
+            cardHeader(L10n.Result.contentLabel, symbol: content.type == .url ? "link" : "text.alignleft",
+                       trailing: content.openableURL?.scheme?.uppercased())
+
+            Text(displayedRawValue)
                 .font(Theme.Typography.body)
                 .foregroundStyle(Theme.Palette.textPrimary)
+                .tint(Theme.Palette.primary)
+                .lineSpacing(4)
                 .textSelection(.enabled)
                 .fixedSize(horizontal: false, vertical: true)
 
-            if let host = content.displayHost, host != content.rawValue {
-                Text(host)
-                    .font(Theme.Typography.caption)
-                    .foregroundStyle(Theme.Palette.textSecondary)
-            }
         }
-        .card()
+        .modifier(ResultCardSurface())
     }
 
     /// 端侧链接特征核对。只提示值得核对的点，不拦截、不判定安全。
@@ -754,24 +872,9 @@ struct ScanResultContent: View {
                 let trusted = isTrusted(url.host)
                 let knownSafe = !trusted && SafeDomainCatalog.isTrusted(url.host ?? "")
                 let tone = trusted ? QRRiskLevel.low : assessment.level
-                VStack(alignment: .leading, spacing: Theme.Spacing.s) {
-                    HStack(alignment: .center, spacing: Theme.Spacing.xs) {
-                        Image(systemName: trusted || knownSafe ? "checkmark.shield.fill" : riskSymbol(assessment.level))
-                            .font(.system(size: 17, weight: .semibold))
-                            .foregroundStyle(riskColor(tone))
-                            .symbolEffect(.bounce, value: trusted)
-                        Text(L10n.Result.riskTitle)
-                            .font(Theme.Typography.bodyEmphasis)
-                            .foregroundStyle(Theme.Palette.textPrimary)
-                        Spacer(minLength: 0)
-                        Text(trusted ? L10n.Result.riskTrusted : (knownSafe ? L10n.Result.riskKnownSafe : riskLabel(assessment.level)))
-                            .font(Theme.Typography.caption.weight(.semibold))
-                            .foregroundStyle(riskColor(tone))
-                            .contentTransition(.opacity)
-                            .padding(.horizontal, Theme.Spacing.xs)
-                            .padding(.vertical, Theme.Spacing.xxs)
-                            .background(riskFill(tone).opacity(0.18), in: Capsule())
-                    }
+                VStack(alignment: .leading, spacing: 0) {
+                    riskHeader(tone: tone, trusted: trusted, knownSafe: knownSafe)
+                        .padding(.bottom, Theme.Spacing.xs)
 
                     if trusted {
                         Text(L10n.Result.riskTrustedDetail)
@@ -804,40 +907,74 @@ struct ScanResultContent: View {
                     }
 
                     // 加白名单：仅 PRO。用户主动点开付费墙，不受冷却期限制。
-                    if !trusted, let host = url.host {                        Button {
+                    if !trusted, let host = url.host {
+                        Button {
                             if subscriptions.isPremium {
                                 withAnimation(Theme.Motion.smooth) { addToWhitelist(host) }
                             } else {
                                 PaywallTriggerManager.shared.triggerFeatureGate("security.whitelist")
                             }
                         } label: {
-                            Label(whitelistActionLabel, systemImage: "checkmark.shield")
-                                .font(Theme.Typography.caption.weight(.semibold))
+                            HStack(spacing: Theme.Spacing.xs) {
+                                Label(whitelistActionLabel, systemImage: "checkmark.shield")
+                                    .fixedSize(horizontal: false, vertical: true)
+                                Spacer(minLength: Theme.Spacing.xxs)
+                                Image(systemName: "chevron.right")
+                                    .font(.caption2.weight(.semibold))
+                                    .foregroundStyle(Theme.Palette.textSecondary)
+                            }
+                            .font(Theme.Typography.caption.weight(.medium))
+                            .frame(minHeight: Theme.Layout.minTapTarget, alignment: .leading)
+                            .contentShape(Rectangle())
                         }
-                        .buttonStyle(TextButtonStyle())
+                        .foregroundStyle(Theme.Palette.primary)
+                        .buttonStyle(ResultTextControlStyle())
                     }
 
                     Text(L10n.Result.riskDisclaimer)
                         .font(.caption2)
                         .foregroundStyle(Theme.Palette.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
+                        .padding(.top, trusted || url.host == nil ? Theme.Spacing.xs : 0)
                 }
-                .padding(Theme.Spacing.m)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(
-                    riskFill(tone).opacity(0.11),
-                    in: RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous)
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous)
-                        .strokeBorder(riskFill(tone).opacity(0.22), lineWidth: 1)
-                )
-                .animation(Theme.Motion.smooth, value: trusted)
+                .modifier(ResultCardSurface(tint: riskFill(tone)))
+                .animation(Theme.Motion.resolve(Theme.Motion.smooth, reduceMotion: reduceMotion), value: trusted)
                 .sensoryFeedback(.success, trigger: trusted) { _, new in new }
                 .task(id: url.absoluteString) {
                     // 每次展示结果页记一条核对历史；白名单命中也要记，便于回溯。
                     RiskStore.record(assessment: assessment, url: url, in: modelContext)
                 }
+            }
+        }
+    }
+
+    private func riskHeader(tone: QRRiskLevel, trusted: Bool, knownSafe: Bool) -> some View {
+        let title = Label {
+            Text(L10n.Result.riskTitle)
+                .foregroundStyle(Theme.Palette.textPrimary)
+        } icon: {
+            Image(systemName: trusted || knownSafe ? "checkmark.shield.fill" : riskSymbol(tone))
+                .foregroundStyle(riskColor(tone))
+                .imageScale(.large)
+        }
+        .font(Theme.Typography.bodyEmphasis)
+        let badge = Text(trusted ? L10n.Result.riskTrusted : (knownSafe ? L10n.Result.riskKnownSafe : riskLabel(tone)))
+            .font(.caption.weight(.semibold))
+            .foregroundStyle(riskColor(tone))
+            .padding(.horizontal, Theme.Spacing.xs)
+            .padding(.vertical, Theme.Spacing.xxs)
+            .background(riskFill(tone).opacity(0.12), in: Capsule())
+            .fixedSize(horizontal: false, vertical: true)
+
+        return ViewThatFits(in: .horizontal) {
+            HStack(spacing: Theme.Spacing.s) {
+                title.fixedSize()
+                Spacer(minLength: 0)
+                badge.fixedSize()
+            }
+            VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
+                title
+                badge
             }
         }
     }
@@ -1011,6 +1148,17 @@ struct ScanResultContent: View {
                 openWallet(crypto)
             })
         }
+        if let account = parsedOTP {
+            let already = otpBound || OTPKeychainStore.contains(account)
+            list.insert(ResultAction(
+                id: "otp",
+                title: already ? L10n.Result.otpAdded : L10n.Result.otpAdd,
+                symbol: already ? "checkmark.shield" : "lock.rotation"
+            ) {
+                guard !already else { return }
+                otpBound = OTPKeychainStore.save(account)
+            }, at: 0)
+        }
         return list
     }
 
@@ -1021,48 +1169,64 @@ struct ScanResultContent: View {
         let main = actions.first
         let extras = actions.dropFirst()
 
-        // 同一排的玻璃钮放进一个 GlassEffectContainer：系统统一计算折射，
-        // 「复制 → 已复制」这类形状变化时相邻玻璃会自然融合 / 分离（Liquid Glass 的原生形变）。
-        return GlassGroup(spacing: 10) {
-        HStack(spacing: 10) {
-            ForEach(Array(extras)) { action in
-                circleButton(symbol: action.symbol, label: action.title, action: action.perform)
+        return GlassGroup(spacing: Theme.Spacing.s) {
+            if dynamicTypeSize.isAccessibilitySize {
+                VStack(spacing: Theme.Spacing.s) {
+                    HStack(spacing: Theme.Spacing.s) {
+                        secondaryActions(main: main, extras: Array(extras))
+                    }
+                    primaryButton(main)
+                }
+            } else {
+                HStack(spacing: Theme.Spacing.s) {
+                    secondaryActions(main: main, extras: Array(extras))
+                    primaryButton(main)
+                }
             }
+        }
+        .sensoryFeedback(.success, trigger: didCopy) { _, new in new }
+        .animation(Theme.Motion.resolve(Theme.Motion.snappy, reduceMotion: reduceMotion), value: didCopy)
+        .animation(Theme.Motion.resolve(Theme.Motion.snappy, reduceMotion: reduceMotion), value: isConnectingWiFi)
+    }
 
-            if main != nil {
-                circleButton(
-                    symbol: didCopy ? "checkmark" : "doc.on.doc",
-                    label: didCopy ? L10n.Result.copied : L10n.Result.copy,
-                    highlighted: didCopy,
-                    action: copyValue
-                )
-            }
-
+    @ViewBuilder
+    private func secondaryActions(main: ResultAction?, extras: [ResultAction]) -> some View {
+        ForEach(extras) { action in
+            circleButton(symbol: action.symbol, label: action.title, action: action.perform)
+        }
+        if main != nil && content.type != .otp {
+            circleButton(
+                symbol: didCopy ? "checkmark" : "doc.on.doc",
+                label: didCopy ? L10n.Result.copied : L10n.Result.copy,
+                highlighted: didCopy,
+                action: copyValue
+            )
+        }
+        if content.type != .otp {
             ShareLink(item: content.rawValue) {
                 circleIcon(symbol: "square.and.arrow.up", highlighted: false)
             }
-            .modifier(GlassCircleStyle())
+            .buttonStyle(ResultControlStyle())
             .accessibilityLabel(L10n.Result.share)
+        }
+    }
 
-            if let main {
-                mainButton(main)
-            } else {
-                mainButton(ResultAction(
-                    id: "copy",
-                    title: didCopy ? L10n.Result.copied : L10n.Result.copy,
-                    symbol: didCopy ? "checkmark" : "doc.on.doc"
-                ) { copyValue() })
-            }
+    @ViewBuilder
+    private func primaryButton(_ main: ResultAction?) -> some View {
+        if let main {
+            mainButton(main)
+        } else {
+            mainButton(ResultAction(
+                id: "copy",
+                title: didCopy ? L10n.Result.copied : L10n.Result.copy,
+                symbol: didCopy ? "checkmark" : "doc.on.doc"
+            ) { copyValue() })
         }
-        }
-        .sensoryFeedback(.success, trigger: didCopy) { _, new in new }
-        .animation(Theme.Motion.snappy, value: didCopy)
-        .animation(Theme.Motion.snappy, value: isConnectingWiFi)
     }
 
     private func mainButton(_ action: ResultAction) -> some View {
         Button(action: action.perform) {
-            HStack(spacing: 8) {
+            HStack(spacing: Theme.Spacing.xs) {
                 if action.isBusy {
                     ProgressView().tint(action.isCaution ? Theme.Palette.error : .white)
                 } else {
@@ -1070,16 +1234,17 @@ struct ScanResultContent: View {
                         .contentTransition(.symbolEffect(.replace))
                 }
                 Text(action.title)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.75)
+                    .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 2)
+                    .multilineTextAlignment(.center)
                     .contentTransition(.opacity)
             }
-            .font(.body.weight(.semibold))
-            .frame(maxWidth: .infinity)
-            .frame(minHeight: 30)
+            .font(Theme.Typography.button)
+            .padding(.horizontal, Theme.Spacing.s)
+            .padding(.vertical, Theme.Spacing.s)
+            .frame(maxWidth: .infinity, minHeight: Theme.Result.actionHeight)
             .contentShape(Capsule())
         }
-        .modifier(MainActionStyle(isCaution: action.isCaution))
+        .buttonStyle(ResultControlStyle(primary: true, caution: action.isCaution))
         .disabled(action.isBusy)
     }
 
@@ -1092,17 +1257,17 @@ struct ScanResultContent: View {
         Button(action: action) {
             circleIcon(symbol: symbol, highlighted: highlighted)
         }
-        .modifier(GlassCircleStyle())
+        .buttonStyle(ResultControlStyle(highlighted: highlighted))
         .accessibilityLabel(label)
     }
 
     private func circleIcon(symbol: String, highlighted: Bool) -> some View {
         Image(systemName: symbol)
-            .font(.system(size: 18, weight: .semibold))
+            .font(.system(size: 19, weight: .medium))
             .foregroundStyle(highlighted ? Theme.Palette.successText : Theme.Palette.textPrimary)
             .contentTransition(.symbolEffect(.replace))
-            .frame(width: 30, height: 30)
-            .contentShape(Circle())
+            .frame(width: Theme.Result.actionHeight, height: Theme.Result.actionHeight)
+            .contentShape(Rectangle())
     }
 
     private func openExternally(_ url: URL) {
@@ -1202,7 +1367,7 @@ struct ScanResultContent: View {
 
     private func copyValue() {
         // Wi-Fi 码的原文里带密码，走敏感剪贴板；其余内容保留普通复制的跨设备接力。
-        if content.type == .wifi {
+        if content.type == .wifi || content.type == .otp {
             SensitivePasteboard.copy(content.rawValue)
         } else {
             UIPasteboard.general.string = content.rawValue
@@ -1222,46 +1387,152 @@ struct ScanResultContent: View {
 
 // MARK: - 判定环
 
-/// 头部的判定环：圆形类型图标外面一圈环，入场时从 12 点钟方向画满一圈；
-/// 画满的那一刻图标弹一下，网址类型右下角再弹出结论角标（✓ / ! / ×）。
-/// 环的颜色就是结论：网址按风险等级（薄荷 / 琥珀 / 红），其余类型用类型色。
+/// 一次性描环、结论角标与扩散光。静态结果不重复播放，减弱动态效果时直接展示结论。
 private struct VerdictRing: View {
     let type: ScanContentType
     let ringColor: Color
     let badgeSymbol: String?
     let progress: CGFloat
+    let revealed: Bool
+    let animates: Bool
 
-    private var isComplete: Bool { progress >= 1 }
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var rippleProgress: CGFloat = 0
 
     var body: some View {
         ZStack {
             Circle()
-                .stroke(ringColor.opacity(0.16), lineWidth: 3)
+                .stroke(ringColor.opacity(0.35), lineWidth: 1)
+                .scaleEffect(1 + rippleProgress * 0.34)
+                .opacity(revealed && animates && !reduceMotion ? 1 - rippleProgress : 0)
+            Circle()
+                .fill(ringColor.opacity(0.16))
+                .blur(radius: 16)
+                .padding(4)
+            Circle()
+                .stroke(ringColor.opacity(0.16), lineWidth: 4.5)
             Circle()
                 .trim(from: 0, to: progress)
-                .stroke(ringColor, style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                .stroke(ringColor.gradient, style: StrokeStyle(lineWidth: 4.5, lineCap: .round))
                 .rotationEffect(.degrees(-90))
+                .shadow(color: ringColor.opacity(0.52), radius: 8)
             Circle()
-                .fill(type.tint.opacity(0.14))
-                .padding(9)
+                .fill(LinearGradient(colors: [type.tint.opacity(0.15), type.tint.opacity(0.035)],
+                                     startPoint: .topLeading, endPoint: .bottomTrailing))
+                .overlay(Circle().strokeBorder(
+                    LinearGradient(colors: [type.tint.opacity(0.24), type.tint.opacity(0.06)],
+                                   startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 0.75))
+                .padding(10)
             Image(systemName: type.icon)
-                .font(.system(size: 26, weight: .semibold))
+                .font(.system(size: 30, weight: .medium))
                 .foregroundStyle(type.tint)
-                .symbolEffect(.bounce, value: isComplete)
+                .scaleEffect(revealed || reduceMotion ? 1 : 0.92)
+                .animation(Theme.Motion.resolve(Theme.Motion.success, reduceMotion: reduceMotion), value: revealed)
         }
-        .frame(width: 80, height: 80)
+        .frame(width: Theme.Result.ringSize, height: Theme.Result.ringSize)
         .overlay(alignment: .bottomTrailing) {
-            if let badgeSymbol, isComplete {
+            if let badgeSymbol, revealed {
                 Image(systemName: badgeSymbol)
-                    .font(.system(size: 22, weight: .bold))
+                    .font(.system(size: 25, weight: .semibold))
                     .symbolRenderingMode(.palette)
                     .foregroundStyle(.white, ringColor)
-                    .offset(x: 2, y: 2)
-                    .transition(.scale(scale: 0.3).combined(with: .opacity))
+                    .background(Theme.Result.backdrop, in: Circle())
+                    .offset(x: 1, y: 1)
+                    .transition(reduceMotion ? .opacity : .scale(scale: 0.6).combined(with: .opacity))
             }
         }
-        .animation(Theme.Motion.success, value: isComplete)
+        .onChange(of: revealed) { _, done in
+            if !done { rippleProgress = 0 }
+            guard done, animates, !reduceMotion else { return }
+            withAnimation(Theme.Result.ripple) { rippleProgress = 1 }
+        }
         .accessibilityHidden(true)
+    }
+}
+
+/// 只在顶部保留柔和的语义色，正文和操作区维持稳定对比度。
+private struct ResultAmbientGlow: View {
+    let color: Color
+    let lit: Bool
+    let reduceMotion: Bool
+
+    var body: some View {
+        RadialGradient(colors: [color.opacity(0.22), color.opacity(0.075), .clear],
+                       center: .top, startRadius: 0, endRadius: 350)
+            .frame(height: 380)
+            .frame(maxWidth: .infinity)
+            .opacity(lit ? 1 : 0)
+            .animation(Theme.Motion.resolve(Theme.Result.ambient, reduceMotion: reduceMotion), value: lit)
+            .ignoresSafeArea()
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
+}
+
+/// 结果内容用实色承载，细边界与低饱和语义底色保持层次。
+private struct ResultCardSurface: ViewModifier {
+    var tint: Color?
+
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: Theme.Result.cardRadius, style: .continuous)
+        content
+            .padding(Theme.Result.cardPadding)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background {
+                shape.fill(LinearGradient(colors: [Theme.Result.surfaceHighlight, Theme.Result.surface],
+                                          startPoint: .topLeading, endPoint: .bottomTrailing))
+                if let tint { shape.fill(tint.opacity(0.105)) }
+            }
+            .overlay(shape.strokeBorder(
+                LinearGradient(colors: [tint?.opacity(0.26) ?? Theme.Result.edge,
+                                        tint?.opacity(0.08) ?? Theme.Result.edge.opacity(0.38)],
+                               startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 0.75))
+            .shadow(color: .black.opacity(0.1), radius: 12, y: 6)
+    }
+}
+
+/// 文本操作只轻微改变透明度，不让整张信息卡跟着缩放。
+private struct ResultTextControlStyle: ButtonStyle {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .opacity(configuration.isPressed ? 0.6 : 1)
+            .animation(Theme.Motion.resolve(Theme.Motion.fade, reduceMotion: reduceMotion), value: configuration.isPressed)
+    }
+}
+
+/// 原生玻璃用于功能控件；高风险操作始终是描边，按压与成功色变化保持同一节奏。
+private struct ResultControlStyle: ButtonStyle {
+    var primary = false
+    var caution = false
+    var highlighted = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func makeBody(configuration: Configuration) -> some View {
+        decorated(configuration.label)
+            .contentShape(Rectangle())
+            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.96 : 1)
+            .opacity(configuration.isPressed ? 0.82 : 1)
+            .animation(Theme.Motion.resolve(Theme.Motion.snappy, reduceMotion: reduceMotion), value: configuration.isPressed)
+    }
+
+    @ViewBuilder
+    private func decorated<Label: View>(_ label: Label) -> some View {
+        if caution {
+            label
+                .foregroundStyle(Theme.Palette.error)
+                .background(Theme.Palette.error.opacity(0.035), in: Capsule())
+                .overlay(Capsule().strokeBorder(Theme.Palette.error.opacity(0.85), lineWidth: 1.25))
+        } else if primary {
+            label
+                .foregroundStyle(.white)
+                .background(Theme.Palette.primaryFill.gradient, in: Capsule())
+                .overlay(Capsule().strokeBorder(Color.white.opacity(0.12), lineWidth: 0.5))
+                .shadow(color: Theme.Palette.primaryFill.opacity(0.18), radius: 10, y: 4)
+        } else {
+            label.glassSurface(.circle, tint: highlighted ? Theme.Palette.success.opacity(0.12) : nil)
+        }
     }
 }
 
@@ -1277,11 +1548,11 @@ private struct FocusIn: ViewModifier {
     func body(content: Content) -> some View {
         content
             .opacity(active ? 1 : 0)
-            .blur(radius: active || reduceMotion ? 0 : 8)
-            .scaleEffect(active || reduceMotion ? 1 : 0.97, anchor: .top)
-            .offset(y: active || reduceMotion ? 0 : 12)
+            .blur(radius: active || reduceMotion ? 0 : 3)
+            .scaleEffect(active || reduceMotion ? 1 : 0.985, anchor: .top)
+            .offset(y: active || reduceMotion ? 0 : 10)
             .animation(
-                Theme.Motion.resolve(Theme.Motion.smooth, reduceMotion: reduceMotion)
+                Theme.Motion.resolve(Theme.Result.settle, reduceMotion: reduceMotion)
                     .delay(reduceMotion ? 0 : 0.06 + Double(index) * 0.07),
                 value: active
             )

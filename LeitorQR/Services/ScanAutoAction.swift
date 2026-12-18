@@ -79,7 +79,8 @@ enum ScanAutoActionResolver {
             }
             return .autoOpenSystemAction(action.url)
 
-        case .text, .barcode, .contact, .event, .payment, .crypto:
+        // 两步验证绑定码含密钥：永远停在结果页，由用户确认是否绑定。
+        case .text, .barcode, .contact, .event, .payment, .crypto, .otp:
             return .showResults
         }
     }

@@ -491,6 +491,8 @@ enum HistoryTransferService {
         note: String?,
         into context: ModelContext
     ) -> Bool {
+        // 导入文件里夹带的 otpauth 行不入库：历史不保存密钥。
+        if OTPAuthURI.isOTPAuth(raw) { return false }
         let content = ScanContent(
             rawValue: raw,
             type: type,

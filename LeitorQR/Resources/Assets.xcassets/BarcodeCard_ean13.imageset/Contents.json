@@ -1,0 +1,12 @@
+{
+  "images": [
+    {
+      "filename": "BarcodeCard_ean13.jpg",
+      "idiom": "universal"
+    }
+  ],
+  "info": {
+    "author": "xcode",
+    "version": 1
+  }
+}

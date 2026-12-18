@@ -349,6 +349,10 @@ struct ContentTypeMark: View {
             case .event: EventMark().frame(width: size, height: size)
             case .payment: PaymentMark().frame(width: size, height: size)
             case .crypto: CryptoMark().frame(width: size, height: size)
+            case .otp:
+                Image(systemName: "lock.rotation")
+                    .font(.system(size: size * 0.8, weight: .semibold))
+                    .frame(width: size, height: size)
             case .barcode: BarcodeMark(kind: .code128, size: size)
             }
         }

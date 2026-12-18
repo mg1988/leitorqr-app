@@ -24,6 +24,7 @@ enum HistoryStore {
         isPremium: Bool,
         createdAt: Date = Date()
     ) -> Bool {
+        guard content.type != .otp else { return true }
         let record = ScanRecord(content: content, createdAt: createdAt)
         context.insert(record)
         trim(in: context, isPremium: isPremium)

@@ -213,6 +213,7 @@ struct SubscriptionCenterView: View {
     private var upgradeLink: some View {
         NavigationLink {
             PaywallView(showsCloseButton: false, triggerReason: .direct)
+                .secondaryPageChrome()
         } label: {
             HStack {
                 SparklesMark(size: 16)

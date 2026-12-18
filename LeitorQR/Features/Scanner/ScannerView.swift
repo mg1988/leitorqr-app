@@ -16,6 +16,8 @@ struct ScannerView: View {
 
     /// 只有当前被选中的 Tab 才允许占用摄像头；否则切换 Tab 后后台仍会采集。
     var isActive: Bool = true
+    /// 以全屏覆盖页打开时传入：顶部显示关闭按钮，点它收起扫码页回到页签。
+    var onClose: (() -> Void)? = nil
 
     @EnvironmentObject private var subscriptions: SubscriptionManager
     @Environment(\.modelContext) private var modelContext
@@ -501,6 +503,16 @@ struct ScannerView: View {
     private var topBar: some View {
         GlassGroup(spacing: Theme.Spacing.s) {
             HStack(spacing: Theme.Spacing.s) {
+                // 全屏覆盖页模式：左上角关闭按钮，收起扫码回到页签。
+                if let onClose {
+                    GlassCircleButton(
+                        systemImage: "xmark",
+                        size: 46,
+                        accessibilityLabel: L10n.Common.close,
+                        action: onClose
+                    )
+                }
+
                 // 左：连续扫描模式开关
                 GlassCircleButton(
                     systemImage: "circle.dashed",
@@ -801,11 +813,13 @@ struct ScannerView: View {
 
         // 只有相机命中才有「码在画面里的位置」；相册导入原地收紧即可。
         let fromCamera = contents.first?.source == .camera
+        // 绑定码必须走结果页让用户确认，不能被批次吞掉（批次还会导出原文）。
+        let containsOTP = contents.contains { $0.type == .otp }
         let target = fromCamera ? lockTarget(from: model.camera.lastDetectionRect) : nil
 
         // 连续扫描的真相在相机服务上，而不是视图里的 `@AppStorage`：
         // 视图那份可能被闭包捕获成旧值（开关已经点亮，判断却还是关着）。
-        if model.camera.isContinuousMode && fromCamera {
+        if model.camera.isContinuousMode && fromCamera && !containsOTP {
             absorbIntoBatch(contents, target: target)
             return
         }
@@ -822,7 +836,7 @@ struct ScannerView: View {
 
             // 这 0.5 秒的锁定期里用户把连续扫描打开了：这批码应该进批次，
             // 不能再拿一个结果面板把人从取景里拽出来。
-            if model.camera.isContinuousMode && fromCamera {
+            if model.camera.isContinuousMode && fromCamera && !containsOTP {
                 absorbIntoBatch(contents, target: target)
                 return
             }
@@ -971,7 +985,8 @@ struct ScannerView: View {
     private func saveToHistory(_ contents: [ScanContent]) {
         let premium = subscriptions.isPremium
         var didFail = false
-        for content in contents {
+        // 两步验证码含密钥：绝不落进历史。
+        for content in contents where content.type != .otp {
             let saved = HistoryStore.save(content, in: modelContext, isPremium: premium)
             didFail = didFail || !saved
         }

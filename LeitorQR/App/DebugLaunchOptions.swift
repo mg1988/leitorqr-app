@@ -107,6 +107,22 @@ enum DebugLaunchOptions {
         ProcessInfo.processInfo.environment["LEITORQR_CUSTOM_FORM"] == "1"
     }
 
+    /// `LEITORQR_PLAYBOOK_PROGRESS=0.4` 直接把创建页合集展开进度钉在某个值（不动画），用于稳定截图检查转场中间态。
+    static var playbookProgress: Double? {
+        guard let raw = ProcessInfo.processInfo.environment["LEITORQR_PLAYBOOK_PROGRESS"] else { return nil }
+        return Double(raw)
+    }
+
+    /// `LEITORQR_SLOWMO=1` 把创建页合集展开的弹簧放慢到 1.6s，用于逐帧检查转场。
+    static var slowMotion: Bool {
+        ProcessInfo.processInfo.environment["LEITORQR_SLOWMO"] == "1"
+    }
+
+    /// `LEITORQR_PLAYBOOK=essentials|social` 启动后自动展开创建页的合集卡，供截图验收。
+    static var playbook: String? {
+        ProcessInfo.processInfo.environment["LEITORQR_PLAYBOOK"]
+    }
+
     /// `LEITORQR_CREATE_SCROLL=bottom` 自动滚动到创建页底部，用于截图验收二维码与条形码网格。
     static var createScrollBottom: Bool {
         ProcessInfo.processInfo.environment["LEITORQR_CREATE_SCROLL"] == "bottom"

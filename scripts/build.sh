@@ -26,6 +26,6 @@ xcodebuild \
   -configuration "$CONFIG" \
   -destination 'generic/platform=iOS Simulator' \
   -derivedDataPath .build/DerivedData \
-  CODE_SIGNING_ALLOWED=NO \
+  CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= PROVISIONING_PROFILE_SPECIFIER= \
   OTHER_SWIFT_FLAGS='$(inherited) -Xfrontend -disable-sandbox' \
   build
