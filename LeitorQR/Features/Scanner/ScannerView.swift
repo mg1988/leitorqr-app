@@ -154,19 +154,25 @@ struct ScannerView: View {
     }
 
     var body: some View {
-        content
-            // 必须先撑满，再挂背景：`.background` 的尺寸跟随内容，
-            // 权限/异常页的内容只有一张卡片，不撑满的话背景只铺出中间一条。
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            // 全屏背景走 background 而不是 ZStack 子视图：子视图上的
-            // ignoresSafeArea 会把整个 ZStack 撑到屏幕边缘，连带把 VStack
-            // 里的控件也拖出安全区、压到 TabBar 下面。
-            .background { screenBackdrop }
-            .overlay {
-                if model.isProcessing {
-                    processingOverlay
+        NavigationStack {
+            content
+                // 必须先撑满，再挂背景：`.background` 的尺寸跟随内容，
+                // 权限/异常页的内容只有一张卡片，不撑满的话背景只铺出中间一条。
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                // 全屏背景走 background 而不是 ZStack 子视图：子视图上的
+                // ignoresSafeArea 会把整个 ZStack 撑到屏幕边缘，连带把 VStack
+                // 里的控件也拖出安全区、压到 TabBar 下面。
+                .background(screenBackdrop)
+                .overlay {
+                    if model.isProcessing {
+                        processingOverlay
+                    }
                 }
-            }
+                .toolbar(.hidden, for: .navigationBar)
+                .navigationDestination(item: $model.sheet) { detection in
+                    scanResultPage(for: detection)
+                }
+        }
             .onPreferenceChange(ReticleFrameKey.self) { frame in
                 reticleFrame = frame
             }
@@ -253,30 +259,20 @@ struct ScannerView: View {
                 // 快捷指令进来时，收掉还开着的结果页，直接回到取景。
                 if armed, model.sheet != nil { model.sheet = nil }
             }
-            .onChange(of: scenePhase) { _, phase in
-                // 「扫码连 Wi-Fi」只对这一次打开有效，切到后台就失效。
-                if phase == .background { shortcuts.consumeWiFiScan() }
-                guard phase == .active else { return }
-                model.camera.refreshAuthorization()
-                if mode == .fake, model.camera.availability == .unavailable { return }
-                if model.camera.availability == .authorized {
-                    model.camera.activate()
+            .onChange(of: scenePhase) { _, phase in handlePhaseChange(phase) }
+            .onChange(of: model.sheet) { oldValue, newValue in
+                if newValue != nil {
+                    // 进入结果二级页面时立刻暂停相机，避免后台继续识别耗电
+                    model.camera.setPaused(true)
+                    return
                 }
-            }
-            .sheet(item: $model.sheet, onDismiss: {
+                guard oldValue != nil else { return }
                 model.camera.setPaused(false)
                 releaseLock()
-                // 付费墙统一由 RootTabView 呈现：同一视图不能挂两个 sheet。
-                // 等用户看完结果再谈订阅，也更符合「价值优先」。
+                // 付费墙统一由 RootTabView 呈现：等用户看完结果返回再谈订阅。
                 // 从快捷指令进来时不弹付费墙：用户是来连 Wi-Fi 的。
                 guard isActive, !shortcuts.isWiFiScanArmed else { return }
                 PaywallTriggerManager.shared.recordScanSuccess(isPremium: subscriptions.isPremium)
-            }) { detection in
-                if detection.results.count == 1, let first = detection.results.first {
-                    ScanResultView(content: first, justScanned: true)
-                } else {
-                    ScanResultListView(results: detection.results)
-                }
             }
             .sheet(isPresented: $showBatchReview) {
                 BatchScanReviewSheet(entries: $batchItems) {
@@ -404,6 +400,28 @@ struct ScannerView: View {
             .ignoresSafeArea()
         } else {
             statusBackdrop
+        }
+    }
+
+    /// 导航目标页（抽出来帮类型检查器减负：内联多分支闭包会超时）。
+    @ViewBuilder
+    private func scanResultPage(for detection: DetectionSheet) -> some View {
+        if detection.results.count == 1, let first = detection.results.first {
+            ScanResultView(content: first, justScanned: true, isPushed: true)
+        } else {
+            ScanResultListView(results: detection.results, isPushed: true)
+        }
+    }
+
+    /// 场景阶段切换（抽出来帮类型检查器减负：长闭包体直接内联会超时）。
+    private func handlePhaseChange(_ phase: ScenePhase) {
+        // 「扫码连 Wi-Fi」只对这一次打开有效，切到后台就失效。
+        if phase == .background { shortcuts.consumeWiFiScan() }
+        guard phase == .active else { return }
+        model.camera.refreshAuthorization()
+        if mode == .fake, model.camera.availability == .unavailable { return }
+        if model.camera.availability == .authorized {
+            model.camera.activate()
         }
     }
 

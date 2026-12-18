@@ -64,6 +64,9 @@ final class SubscriptionManager: ObservableObject {
     // 订阅和买断是两种完全不同的商品，权益判断必须分开走。
     static let yearlyProductID = "com.leitorqr.premium.yearly"
     static let monthlyProductID = "com.leitorqr.premium.monthly"
+    /// 自动续费周订阅（ASC 里建「自动续期订阅」，与 App 的 Bundle ID 一致）。
+    /// 上架后 StoreKit 会自动返回；未上架时不会出现在付费墙上。
+    static let weeklyProductID = "com.mg.localicard.premium.weekly"
     /// 终身买断（ASC 里建「非消耗型项目」，App 的 Bundle ID 是 com.mg.localicard）。
     static let lifetimeProductID = "com.mg.localicard.premium.lifetime"
     /// 改 ID 之前用过的买断 ID：如果 ASC 里曾经建过并有人买过，照样认作终身权益。
@@ -72,18 +75,12 @@ final class SubscriptionManager: ObservableObject {
     static let weeklyPassProductID = "com.leitorqr.premium.weeklypass"
     static let weeklyPassDuration: TimeInterval = 7 * 24 * 3600
     /// 同一订阅组内的产品：共用试用资格，用户在组内只能享受一次 introductory offer。
-    static let subscriptionProductIDs = [yearlyProductID, monthlyProductID]
-    /// 在售商品：**只有买断**（2026-11-27 体验卡下架）。
-    /// 体验卡与老订阅的 ID 保留在 `legacyProductIDs` 里，只用于识别已购用户的既有权益，
-    /// 不进入 `Product.products(for:)` 请求，也不出现在付费墙和设置页。
-    ///
-    /// 事实核对（2026-11-28）：ASC 后台**从未配置**过体验卡或年/月订阅，
-    /// 所以这些 ID 在真实 StoreKit 里取不到商品、也不可能产生交易；
-    /// `Support/Products.storekit` 里那条 1.99 的 weeklypass 只是本地 StoreKit 测试文件，
-    /// 不会上传、不影响审核，也不代表在售。整套遗留识别是防御性代码，可以留着不动。
-    static let allProductIDs = [lifetimeProductID]
+    static let subscriptionProductIDs = [weeklyProductID, yearlyProductID, monthlyProductID]
+    /// 在售商品：终身买断（始终展示）+ 自动续费周订阅（动态读取，上架了才有）。
+    /// StoreKit 2 `Product.products(for:)` 会自动忽略未上架的商品 ID。
+    static let allProductIDs = [lifetimeProductID, weeklyProductID]
     /// 已下架但仍需识别权益的商品：7 天体验卡 + 老订阅。交易监听要放行它们（退款要能及时生效）。
-    static let legacyProductIDs = [weeklyPassProductID] + subscriptionProductIDs + legacyLifetimeProductIDs
+    static let legacyProductIDs = [weeklyPassProductID, yearlyProductID, monthlyProductID] + legacyLifetimeProductIDs
 
     /// 兼容旧引用点（付费墙、交易监听）。默认指年订阅。
     static let productID = yearlyProductID
@@ -148,6 +145,13 @@ final class SubscriptionManager: ObservableObject {
         product(id: Self.lifetimeProductID) ?? products.first
     }
 
+    /// 自动续费周订阅（动态加载：上架了非 nil，未上架 nil）。
+    var weeklyProduct: Product? {
+        product(id: Self.weeklyProductID)
+    }
+
+    var hasWeeklySubscription: Bool { weeklyProduct != nil }
+
     func product(id: String) -> Product? {
         products.first { $0.id == id }
     }
@@ -208,7 +212,7 @@ final class SubscriptionManager: ObservableObject {
         }
 
         // 传空 groupID 会让 StoreKit 返回不确定的资格；只有真拿到订阅组才查询。
-        if let groupID = product?.subscription?.subscriptionGroupID {
+        if let groupID = subscriptionForStatus()?.subscription?.subscriptionGroupID {
             isEligibleForIntroOffer = await Product.SubscriptionInfo.isEligibleForIntroOffer(for: groupID)
         }
 

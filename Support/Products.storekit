@@ -39,7 +39,46 @@
     "_storefront": "PRT",
     "_storeKitErrors": []
   },
-  "subscriptionGroups": [],
+  "subscriptionGroups": [
+    {
+      "id": "20260001",
+      "localizations": [
+        {
+          "displayName": "Leitor QR Pro",
+          "locale": "zh_CN"
+        }
+      ],
+      "name": "Leitor QR Pro",
+      "subscriptions": [
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "0.99",
+          "familyShareable": false,
+          "groupNumber": 1,
+          "internalID": "20260002",
+          "introductoryOffer": null,
+          "localizations": [
+            {
+              "description": "每周自动续费，随时可在系统设置中取消。",
+              "displayName": "Pro 周订阅",
+              "locale": "zh_CN"
+            },
+            {
+              "description": "Renovação automática semanal. Cancele quando quiser.",
+              "displayName": "Pro Semanal",
+              "locale": "pt_BR"
+            }
+          ],
+          "productID": "com.mg.localicard.premium.weekly",
+          "recurringSubscriptionPeriod": "P1W",
+          "referenceName": "Pro Weekly",
+          "subscriptionGroupID": "20260001",
+          "type": "RecurringSubscription"
+        }
+      ]
+    }
+  ],
   "version": {
     "major": 3,
     "minor": 0

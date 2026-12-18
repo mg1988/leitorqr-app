@@ -3,10 +3,18 @@ import PhotosUI
 import SwiftUI
 import UIKit
 
-/// 一次识别产出的结果集合，用于 sheet 展示。
-struct DetectionSheet: Identifiable {
+/// 一次识别产出的结果集合，用于 push 导航展示。
+struct DetectionSheet: Identifiable, Hashable {
     let id = UUID()
     let results: [ScanContent]
+
+    static func == (lhs: DetectionSheet, rhs: DetectionSheet) -> Bool {
+        lhs.id == rhs.id
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(id)
+    }
 }
 
 final class ScannerViewModel: ObservableObject {

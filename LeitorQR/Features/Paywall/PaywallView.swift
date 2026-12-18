@@ -19,7 +19,13 @@ struct PaywallView: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    private enum Plan {
+        case lifetime
+        case weekly
+    }
+
     @State private var heroPage = 0
+    @State private var selectedPlan: Plan = .lifetime
     @State private var isRestoring = false
     @State private var presentedLegalDoc: LegalDocumentType? = nil
     @State private var showOfferCodeSheet = false
@@ -45,6 +51,24 @@ struct PaywallView: View {
     private var lifetimePrice: String? {
         if isPriceHidden { return nil }
         return subscriptions.product(id: SubscriptionManager.lifetimeProductID)?.displayPrice
+    }
+
+    /// 周订阅动态读取：上架了就有值，没上架返回 nil，付费墙自动只显示终身买断。
+    private var weeklyPrice: String? {
+        if isPriceHidden { return nil }
+        return subscriptions.product(id: SubscriptionManager.weeklyProductID)?.displayPrice
+    }
+
+    private var hasWeeklyOption: Bool { weeklyPrice != nil }
+
+    private var effectivePlan: Plan {
+        hasWeeklyOption ? selectedPlan : .lifetime
+    }
+
+    private var selectedProductID: String {
+        effectivePlan == .weekly
+            ? SubscriptionManager.weeklyProductID
+            : SubscriptionManager.lifetimeProductID
     }
 
     /// 商品没加载出来时不显示虚构的兜底价（Guideline 3.1）。
@@ -329,6 +353,31 @@ struct PaywallView: View {
                 .foregroundStyle(secondaryInk)
                 .multilineTextAlignment(.center)
                 .lineLimit(2)
+        } else if let weekly = weeklyPrice, let lifetime = lifetimePrice {
+            VStack(spacing: 10) {
+                HStack(spacing: 10) {
+                    planOptionCard(
+                        plan: .lifetime,
+                        title: L10n.Paywall.planLifetime,
+                        price: lifetime,
+                        subtitle: "一次购买 · 永久有效",
+                        badge: "最划算"
+                    )
+                    planOptionCard(
+                        plan: .weekly,
+                        title: L10n.Paywall.planWeekly,
+                        price: "\(weekly) / 周",
+                        subtitle: "按周自动续费",
+                        badge: nil
+                    )
+                }
+
+                Text(heroSubtitle)
+                    .font(.system(size: 12.5))
+                    .foregroundStyle(tertiaryInk)
+                    .multilineTextAlignment(.center)
+                    .lineLimit(2)
+            }
         } else {
             VStack(spacing: 4) {
                 if let price = lifetimePrice {
@@ -356,7 +405,80 @@ struct PaywallView: View {
         }
     }
 
+    private func planOptionCard(
+        plan: Plan,
+        title: String,
+        price: String,
+        subtitle: String,
+        badge: String?
+    ) -> some View {
+        let isSelected = effectivePlan == plan
+        let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
+        return Button {
+            UISelectionFeedbackGenerator().selectionChanged()
+            withAnimation(.spring(response: 0.28, dampingFraction: 0.78)) {
+                selectedPlan = plan
+            }
+        } label: {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 6) {
+                    Text(title)
+                        .font(.system(size: 12.5, weight: .semibold, design: .rounded))
+                        .foregroundStyle(isSelected ? primaryInk : secondaryInk)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+
+                    Spacer(minLength: 0)
+
+                    if let badge {
+                        Text(badge)
+                            .font(.system(size: 9.5, weight: .bold, design: .rounded))
+                            .foregroundStyle(MonochromePalette.invertedFg(colorScheme))
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .background(MonochromePalette.invertedBg(colorScheme), in: Capsule())
+                    }
+                }
+
+                Text(price)
+                    .font(.system(size: 18, weight: .bold, design: .rounded))
+                    .foregroundStyle(primaryInk)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+
+                Text(subtitle)
+                    .font(.system(size: 10.5))
+                    .foregroundStyle(tertiaryInk)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(
+                shape.fill(isSelected
+                    ? MonochromePalette.surface(colorScheme, active: true)
+                    : MonochromePalette.surface(colorScheme, active: false))
+            )
+            .overlay(
+                shape.strokeBorder(
+                    isSelected ? primaryInk : MonochromePalette.stroke(colorScheme),
+                    lineWidth: isSelected ? 1.5 : 0.75
+                )
+            )
+        }
+        .buttonStyle(.plain)
+    }
+
     // MARK: - 主按钮（宽幅圆角矩形，高转化视觉重心）
+
+    private var ctaTitle: String {
+        if showsUnlocked { return L10n.Paywall.unlockedContinue }
+        if effectivePlan == .weekly, let price = weeklyPrice {
+            return "订阅 \(price) / 周"
+        }
+        return L10n.Paywall.ctaBuy
+    }
 
     private var actionButton: some View {
         Button {
@@ -365,17 +487,18 @@ struct PaywallView: View {
                 return
             }
             Task {
-                if lifetimePrice == nil {
+                let targetID = selectedProductID
+                if subscriptions.product(id: targetID) == nil {
                     isRetryingProducts = true
                     await subscriptions.refresh()
                     isRetryingProducts = false
                 }
-                guard subscriptions.product(id: SubscriptionManager.lifetimeProductID) != nil else {
+                guard subscriptions.product(id: targetID) != nil else {
                     withAnimation(Theme.Motion.fade) { showUnavailable = true }
                     return
                 }
                 showUnavailable = false
-                await subscriptions.purchase(id: SubscriptionManager.lifetimeProductID)
+                await subscriptions.purchase(id: targetID)
             }
         } label: {
             HStack(spacing: 8) {
@@ -383,7 +506,7 @@ struct PaywallView: View {
                     ProgressView()
                         .tint(MonochromePalette.ctaForeground(colorScheme))
                 }
-                Text(showsUnlocked ? L10n.Paywall.unlockedContinue : L10n.Paywall.ctaBuy)
+                Text(ctaTitle)
                     .font(.system(size: 17, weight: .bold, design: .rounded))
                     .foregroundStyle(MonochromePalette.ctaForeground(colorScheme))
             }
@@ -468,10 +591,24 @@ struct PaywallView: View {
 
     private var footnoteBullets: some View {
         VStack(alignment: .leading, spacing: 2.5) {
-            Text("• 一次购买永久解锁全部高级扫码与制码功能。")
-            Text("• 确认购买时将从你的 Apple 账户扣款。")
-            Text("• 本商品为一次性买断，不会自动续费。")
-            Text("• 更换设备后可使用同一 Apple 账户随时恢复。")
+            if hasWeeklyOption {
+                if effectivePlan == .weekly, let price = weeklyPrice {
+                    Text("• 周订阅费用为 \(price)/周，确认购买时将从你的 Apple 账户扣款。")
+                    Text("• 除非在当前订阅期结束前至少 24 小时取消，否则将自动续费。")
+                    Text("• 可随时前往系统「设置 → Apple 账户 → 订阅」管理或取消。")
+                    Text("• 更换设备后可使用同一 Apple 账户随时恢复。")
+                } else {
+                    Text("• 一次购买永久解锁全部高级扫码与制码功能，不会自动续费。")
+                    Text("• 若选择周订阅，将在当前周期结束前 24 小时自动扣费，可随时取消。")
+                    Text("• 确认购买时将从你的 Apple 账户扣款。")
+                    Text("• 更换设备后可使用同一 Apple 账户随时恢复。")
+                }
+            } else {
+                Text("• 一次购买永久解锁全部高级扫码与制码功能。")
+                Text("• 确认购买时将从你的 Apple 账户扣款。")
+                Text("• 本商品为一次性买断，不会自动续费。")
+                Text("• 更换设备后可使用同一 Apple 账户随时恢复。")
+            }
         }
         .font(.system(size: 10.5))
         .foregroundStyle(tertiaryInk)
