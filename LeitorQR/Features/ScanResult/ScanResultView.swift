@@ -2,99 +2,145 @@ import SwiftData
 import SwiftUI
 import UIKit
 
-/// 单条结果详情（sheet）。
+/// 单条结果详情：从扫码页 push 推出（左侧返回按钮、隐藏底栏、无右上角关闭按钮），或作为 sheet 展示。
 ///
-/// 正文独立滚动，操作栏固定在拇指区。默认展开，域名与风险信息可以一起看清。
+/// 正文独立滚动，操作栏固定在底部拇指区。采用与新版设置 / 付费墙一致的曜石黑与陶瓷白单色工业风格。
 struct ScanResultView: View {
     let content: ScanContent
     /// 刚扫到的结果（区别于从历史点进来的）。为 true 时播放入场动画并显示「已存历史」。
     var justScanned: Bool = false
+    /// 是否由 NavigationStack push 推出（true 时不嵌套 NavigationStack，隐藏底栏，左上角显示返回按钮，右上角无关闭按钮）。
+    var isPushed: Bool = false
 
     @Environment(\.dismiss) private var dismiss
-
+    @Environment(\.colorScheme) private var colorScheme
     @State private var detent: PresentationDetent = .large
 
+    private var canvasBackground: Color {
+        colorScheme == .dark ? Color(hex: 0x070709) : Color(hex: 0xF5F5F7)
+    }
+
     var body: some View {
-        NavigationStack {
-            ScanResultContent(content: content, justScanned: justScanned, canRescan: true, pinsActions: true)
-                .navigationTitle(L10n.Result.title)
-                .navigationBarTitleDisplayMode(.inline)
+        if isPushed {
+            resultBody
+                .navigationBarBackButtonHidden(true)
+                .toolbar(.hidden, for: .tabBar)
                 .toolbar {
-                    ToolbarItem(placement: .topBarTrailing) {
+                    ToolbarItem(placement: .topBarLeading) {
                         Button { dismiss() } label: {
-                            Image(systemName: "xmark")
-                                .font(.system(size: 15, weight: .semibold))
+                            Image(systemName: "chevron.left")
+                                .font(.system(size: 16, weight: .semibold))
                         }
-                        .tint(Theme.Palette.textSecondary)
-                        .accessibilityLabel(L10n.Common.close)
+                        .tint(colorScheme == .dark ? .white : Color(hex: 0x0D0D0F))
+                        .accessibilityLabel(L10n.Common.back)
                     }
                 }
+        } else {
+            NavigationStack {
+                resultBody
+                    .toolbar {
+                        ToolbarItem(placement: .topBarTrailing) {
+                            Button { dismiss() } label: {
+                                Image(systemName: "xmark")
+                                    .font(.system(size: 15, weight: .semibold))
+                            }
+                            .tint(Theme.Palette.textSecondary)
+                            .accessibilityLabel(L10n.Common.close)
+                        }
+                    }
+            }
+            .presentationDetents([.fraction(0.64), .large], selection: $detent)
+            .presentationDragIndicator(.visible)
+            .presentationCornerRadius(Theme.Radius.sheet)
+            .presentationBackground(canvasBackground)
         }
-        .preferredColorScheme(.dark)
-        .presentationDetents([.fraction(0.64), .large], selection: $detent)
-        .presentationDragIndicator(.visible)
-        .presentationCornerRadius(Theme.Radius.sheet)
-        .modifier(ResultSheetBackground())
+    }
+
+    private var resultBody: some View {
+        ScanResultContent(content: content, justScanned: justScanned, canRescan: true, pinsActions: true)
+            .navigationTitle(L10n.Result.title)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbarBackground(.hidden, for: .navigationBar)
     }
 }
 
 /// 一张图片里识别到多个码时的选择列表。
 struct ScanResultListView: View {
     let results: [ScanContent]
+    var isPushed: Bool = false
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var colorScheme
+
+    private var canvasBackground: Color {
+        colorScheme == .dark ? Color(hex: 0x070709) : Color(hex: 0xF5F5F7)
+    }
 
     var body: some View {
-        NavigationStack {
-            List(results) { item in
-                NavigationLink {
-                    ScrollView {
-                        ScanResultContent(content: item, canRescan: true)
-                            .padding(.horizontal, Theme.Spacing.pageMargin)
-                            .padding(.vertical, Theme.Spacing.m)
+        if isPushed {
+            listContent
+                .navigationBarBackButtonHidden(true)
+                .toolbar(.hidden, for: .tabBar)
+                .toolbar {
+                    ToolbarItem(placement: .topBarLeading) {
+                        Button { dismiss() } label: {
+                            Image(systemName: "chevron.left")
+                                .font(.system(size: 16, weight: .semibold))
+                        }
+                        .tint(colorScheme == .dark ? .white : Color(hex: 0x0D0D0F))
+                        .accessibilityLabel(L10n.Common.back)
                     }
-                    .screenBackground()
-                    .navigationTitle(L10n.Result.title)
-                    .navigationBarTitleDisplayMode(.inline)
-                } label: {
-                    HStack(spacing: Theme.Spacing.s) {
-                        ContentTypeBadge(type: item.type, size: 34)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(item.displayHost ?? item.type.localizedName)
+                }
+        } else {
+            NavigationStack {
+                listContent
+                    .toolbar {
+                        ToolbarItem(placement: .topBarTrailing) {
+                            Button(L10n.Common.close) { dismiss() }
                                 .font(Theme.Typography.bodyEmphasis)
-                                .foregroundStyle(Theme.Palette.textPrimary)
-                                .lineLimit(1)
-                            Text(item.summary)
-                                .font(Theme.Typography.caption)
-                                .foregroundStyle(Theme.Palette.textSecondary)
-                                .lineLimit(1)
                         }
                     }
-                    .padding(.vertical, Theme.Spacing.xxs)
-                }
             }
-            .listStyle(.plain)
-            .scrollContentBackground(.hidden)
-            .screenBackground()
-            .navigationTitle(L10n.Result.multipleTitle)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button(L10n.Common.close) { dismiss() }
-                        .font(Theme.Typography.bodyEmphasis)
+            .presentationDetents([.large])
+            .presentationBackground(canvasBackground)
+        }
+    }
+
+    private var listContent: some View {
+        List(results) { item in
+            NavigationLink {
+                ScrollView {
+                    ScanResultContent(content: item, canRescan: true)
+                        .padding(.horizontal, Theme.Spacing.pageMargin)
+                        .padding(.vertical, Theme.Spacing.m)
                 }
+                .background(canvasBackground.ignoresSafeArea())
+                .navigationTitle(L10n.Result.title)
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar(.hidden, for: .tabBar)
+            } label: {
+                HStack(spacing: Theme.Spacing.s) {
+                    ContentTypeBadge(type: item.type, size: 34)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(item.displayHost ?? item.type.localizedName)
+                            .font(Theme.Typography.bodyEmphasis)
+                            .foregroundStyle(Theme.Palette.textPrimary)
+                            .lineLimit(1)
+                        Text(item.summary)
+                            .font(Theme.Typography.caption)
+                            .foregroundStyle(Theme.Palette.textSecondary)
+                            .lineLimit(1)
+                    }
+                }
+                .padding(.vertical, Theme.Spacing.xxs)
             }
         }
-        .preferredColorScheme(.dark)
-        .presentationDetents([.large])
-        .modifier(ResultSheetBackground())
-    }
-}
-
-/// 内容层使用稳定的墨色背景，玻璃仅留给悬浮控件，避免相机画面透进来影响阅读。
-private struct ResultSheetBackground: ViewModifier {
-    func body(content: Content) -> some View {
-        content.presentationBackground(Theme.Result.backdrop)
+        .listStyle(.plain)
+        .scrollContentBackground(.hidden)
+        .background(canvasBackground.ignoresSafeArea())
+        .navigationTitle(L10n.Result.multipleTitle)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbarBackground(.hidden, for: .navigationBar)
     }
 }
 
