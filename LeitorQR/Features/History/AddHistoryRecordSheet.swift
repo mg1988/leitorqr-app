@@ -145,7 +145,7 @@ struct AddHistoryRecordSheet: View {
                             updatePreview()
                         }
                         .font(.caption.weight(.semibold))
-                        .foregroundStyle(Theme.Palette.primary)
+                        .foregroundStyle(Theme.Palette.textPrimary)
                         .buttonStyle(.borderless)
                     }
                 }

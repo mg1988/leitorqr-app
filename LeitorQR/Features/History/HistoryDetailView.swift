@@ -223,7 +223,7 @@ struct HistoryDetailView: View {
                     ) {
                         Label(L10n.Result.share, systemImage: "square.and.arrow.up")
                             .font(Theme.Typography.button)
-                            .foregroundStyle(Theme.Palette.primary)
+                            .foregroundStyle(Theme.Palette.textPrimary)
                             .frame(maxWidth: .infinity, minHeight: 52)
                             .background(
                                 RoundedRectangle(cornerRadius: Theme.Radius.button, style: .continuous)
@@ -256,7 +256,7 @@ struct HistoryDetailView: View {
                     } label: {
                         Label(L10n.Export.options, systemImage: "ellipsis.circle")
                             .font(Theme.Typography.button)
-                            .foregroundStyle(Theme.Palette.primary)
+                            .foregroundStyle(Theme.Palette.textPrimary)
                             .frame(maxWidth: .infinity, minHeight: 52)
                             .background(
                                 RoundedRectangle(cornerRadius: Theme.Radius.button, style: .continuous)

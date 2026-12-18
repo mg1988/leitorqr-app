@@ -56,6 +56,7 @@ struct CreateFormView: View {
     let mode: CreateMode
 
     @EnvironmentObject private var subscriptions: SubscriptionManager
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @StateObject private var design: CreateDesignModel
@@ -192,7 +193,7 @@ struct CreateFormView: View {
             } label: {
                 Label(L10n.Common.done, systemImage: "keyboard.chevron.compact.down")
                     .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(Theme.Palette.primary)
+                    .foregroundStyle(MonochromePalette.primaryText(colorScheme))
                     .labelStyle(.titleAndIcon)
             }
             .modifier(SmallGlassCapsuleStyle())
@@ -247,33 +248,48 @@ struct CreateFormView: View {
     /// 从首页点进来不会觉得换了个 App。
     private var inputHeader: some View {
         ZStack {
+            // 拉丝黑曜石钛金属底面
             RoundedRectangle(cornerRadius: 26, style: .continuous)
-                .fill(Theme.Palette.ink)
+                .fill(
+                    LinearGradient(
+                        colors: [
+                            Color(red: 0.11, green: 0.11, blue: 0.13),
+                            Color(red: 0.045, green: 0.045, blue: 0.055),
+                            Color(red: 0.075, green: 0.075, blue: 0.09)
+                        ],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                )
 
-            // 深色面板上唯一的一团蓝：纯色圆形 + 模糊，不用渐变。
-            Circle()
-                .fill(Theme.Palette.primary.opacity(0.32))
-                .frame(width: 176, height: 176)
-                .blur(radius: 52)
-                .offset(x: 104, y: -26)
-                .allowsHitTesting(false)
+            // 银白金属斜向光晕（无蓝色）
+            RadialGradient(
+                colors: [Color.white.opacity(0.14), .clear],
+                center: UnitPoint(x: 0.85, y: 0.18),
+                startRadius: 8,
+                endRadius: 190
+            )
+            .allowsHitTesting(false)
 
             HStack(alignment: .center, spacing: 12) {
                 VStack(alignment: .leading, spacing: 10) {
                     ZStack {
                         RoundedRectangle(cornerRadius: 12, style: .continuous)
-                            .fill(mode.tint)
+                            .fill(Color.white.opacity(0.12))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                    .strokeBorder(Color.white.opacity(0.24), lineWidth: 0.8)
+                            )
 
                         heroIcon
                             .foregroundStyle(.white)
-                            .scaleEffect(1.1)
+                            .scaleEffect(1.08)
                     }
                     .frame(width: 40, height: 40)
-                    .shadow(color: mode.tint.opacity(0.35), radius: 10, y: 4)
 
                     Text(mode.title)
-                        .font(.system(size: 23, weight: .bold))
-                        .tracking(-0.4)
+                        .font(.system(size: 23, weight: .semibold, design: .serif))
+                        .tracking(0.2)
                         .foregroundStyle(.white)
                         .lineLimit(2)
                         .minimumScaleFactor(0.8)
@@ -281,7 +297,7 @@ struct CreateFormView: View {
 
                     Text(modeSubtitle)
                         .font(.system(size: 12.5, weight: .medium))
-                        .foregroundStyle(.white.opacity(0.66))
+                        .foregroundStyle(.white.opacity(0.64))
                         .lineLimit(3)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -294,18 +310,29 @@ struct CreateFormView: View {
         .frame(minHeight: 178)
         .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
         .overlay {
-            // 和创建首页同一条流光；裁进面板内，避免外溢在浅色页面背景上发白。
+            RoundedRectangle(cornerRadius: 26, style: .continuous)
+                .strokeBorder(
+                    LinearGradient(
+                        colors: [Color.white.opacity(0.32), Color.white.opacity(0.08), Color.white.opacity(0.20)],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    ),
+                    lineWidth: 1.0
+                )
+        }
+        .overlay {
+            // 银白流光边框，呼应引导页与付费墙的金属光泽语言
             FlowingGlowBorder(
                 cornerRadius: 26,
-                lineWidth: 2.2,
-                speed: 0.1,
-                intensity: 0.95,
-                tint: Theme.Palette.primary,
-                sheen: Theme.Palette.primaryGlow
+                lineWidth: 1.6,
+                speed: 0.09,
+                intensity: 0.62,
+                tint: Color(white: 0.72),
+                sheen: Color.white
             )
             .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
         }
-        .shadow(color: Theme.Palette.ink.opacity(0.20), radius: 16, y: 8)
+        .shadow(color: Color.black.opacity(0.28), radius: 20, y: 10)
     }
 
     /// 面板右侧的二维码牌：内容一变就重画，还什么都没填时显示虚线占位。
@@ -347,7 +374,7 @@ struct CreateFormView: View {
                 if livePreviewImage != nil {
                     Image(systemName: "sparkles")
                         .font(.system(size: 10, weight: .bold))
-                        .foregroundStyle(Theme.Palette.primary)
+                        .foregroundStyle(Color.black)
                         .frame(width: 24, height: 24)
                         .background(Theme.Palette.surface, in: Circle())
                         .overlay(Circle().strokeBorder(Theme.Palette.border, lineWidth: 1))
@@ -591,7 +618,7 @@ struct CreateFormView: View {
                     .font(Theme.Typography.body)
                     .foregroundStyle(Theme.Palette.textPrimary)
             }
-            .tint(Theme.Palette.primaryFill)
+            .tint(MonochromePalette.invertedBg(colorScheme))
             .padding(.horizontal, 16)
             .padding(.vertical, 12)
             .background(Theme.Palette.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
@@ -709,14 +736,14 @@ struct CreateFormView: View {
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 15)
-        .background(Theme.Palette.surface, in: shape)
+        .background(MonochromePalette.surface(colorScheme, active: colorScheme == .light), in: shape)
         .overlay(
             shape.strokeBorder(
-                isFocused ? Theme.Palette.primary : Theme.Palette.border,
-                lineWidth: isFocused ? 1.5 : 1
+                isFocused ? MonochromePalette.stroke(colorScheme, active: true) : MonochromePalette.stroke(colorScheme),
+                lineWidth: isFocused ? 1.4 : 0.8
             )
         )
-        .shadow(color: Theme.Palette.primary.opacity(isFocused ? 0.14 : 0), radius: 12, y: 5)
+        .shadow(color: Color.black.opacity(isFocused ? (colorScheme == .dark ? 0.28 : 0.08) : 0), radius: 12, y: 5)
         .scaleEffect(isFocused && !reduceMotion ? 1.01 : 1)
         .animation(Theme.Motion.snappy, value: isFocused)
     }
@@ -747,11 +774,14 @@ struct CreateFormView: View {
         } label: {
             Text(option.title)
                 .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(isSelected ? Color.white : Theme.Palette.textPrimary)
+                .foregroundStyle(isSelected ? MonochromePalette.invertedFg(colorScheme) : MonochromePalette.primaryText(colorScheme))
                 .padding(.horizontal, Theme.Spacing.s)
                 .padding(.vertical, Theme.Spacing.xs)
                 .background(
-                    Capsule().fill(isSelected ? Theme.Palette.primaryFill : Theme.Palette.background)
+                    Capsule().fill(isSelected ? MonochromePalette.invertedBg(colorScheme) : MonochromePalette.surface(colorScheme))
+                )
+                .overlay(
+                    Capsule().strokeBorder(isSelected ? MonochromePalette.invertedBg(colorScheme) : MonochromePalette.stroke(colorScheme), lineWidth: 0.7)
                 )
         }
         .buttonStyle(.plain)
@@ -856,20 +886,21 @@ struct CreateFormView: View {
 private struct CreateStepIndicator: View {
     let step: Int
     let isComplete: Bool
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         VStack(spacing: 5) {
             Text(step == 1 ? L10n.Create.stepFill : L10n.Create.stepDesign)
                 .font(.subheadline.weight(.semibold))
-                .foregroundStyle(Theme.Palette.textPrimary)
+                .foregroundStyle(MonochromePalette.primaryText(colorScheme))
 
             HStack(spacing: 4) {
                 ForEach(1...2, id: \.self) { index in
                     let filled = index < step || (index == step && isComplete)
                     ZStack(alignment: .leading) {
-                        Capsule().fill(Theme.Palette.border)
+                        Capsule().fill(MonochromePalette.stroke(colorScheme))
                         Capsule()
-                            .fill(Theme.Palette.primary)
+                            .fill(MonochromePalette.primaryText(colorScheme))
                             .scaleEffect(x: filled ? 1 : 0.001, anchor: .leading)
                     }
                     .frame(width: 22, height: 3)
@@ -925,14 +956,17 @@ private struct SmallGlassCapsuleStyle: ViewModifier {
 }
 
 private struct NavProminentStyle: ViewModifier {
+    @Environment(\.colorScheme) private var colorScheme
+
     func body(content: Content) -> some View {
         if #available(iOS 26.0, *) {
             content
                 .buttonStyle(.glassProminent)
-                .tint(Theme.Palette.primaryFill)
+                .tint(MonochromePalette.invertedBg(colorScheme))
+                .foregroundStyle(MonochromePalette.invertedFg(colorScheme))
         } else {
             content
-                .foregroundStyle(Theme.Palette.primary)
+                .foregroundStyle(MonochromePalette.primaryText(colorScheme))
         }
     }
 }

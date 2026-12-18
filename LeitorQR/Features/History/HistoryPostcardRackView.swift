@@ -204,15 +204,15 @@ struct HistoryPostcardRackView: View {
 
         return ZStack {
             Circle()
-                .fill(Theme.Palette.primary.opacity(colorScheme == .dark ? 0.24 : 0.14))
+                .fill(Theme.Palette.textPrimary.opacity(colorScheme == .dark ? 0.10 : 0.06))
                 .frame(width: 280, height: 280)
                 .blur(radius: 78)
                 .position(x: cx + driftX, y: cy + driftY)
 
             Circle()
                 .fill(
-                    (colorScheme == .dark ? Color(hex: 0x5EE7FF) : Color(hex: 0x389BFF))
-                        .opacity(colorScheme == .dark ? 0.15 : 0.12)
+                    (colorScheme == .dark ? Color.white : Color(hex: 0x0D0D0F))
+                        .opacity(colorScheme == .dark ? 0.08 : 0.05)
                 )
                 .frame(width: 210, height: 210)
                 .blur(radius: 74)
@@ -220,8 +220,8 @@ struct HistoryPostcardRackView: View {
 
             Circle()
                 .fill(
-                    (colorScheme == .dark ? Color(hex: 0xC084FC) : Color(hex: 0x8B7CF6))
-                        .opacity(colorScheme == .dark ? 0.15 : 0.11)
+                    (colorScheme == .dark ? Color(hex: 0xA1A1AA) : Color(hex: 0x52525B))
+                        .opacity(colorScheme == .dark ? 0.10 : 0.05)
                 )
                 .frame(width: 220, height: 220)
                 .blur(radius: 78)
@@ -232,7 +232,7 @@ struct HistoryPostcardRackView: View {
     // MARK: - 底部极简液态玻璃状态胶囊（面指示点 + 当前状态 + 可选免费额度徽章）
 
     private var bottomStatusPill: some View {
-        let accentTint = activeFilterTint ?? Theme.Palette.primary
+        let accentTint = activeFilterTint ?? Theme.Palette.textPrimary
 
         return HStack(spacing: 10) {
             if let record = pulledRecord, isCardPulled {
@@ -1401,17 +1401,17 @@ private struct PulledQRCardBack: View {
                         Text(L10n.History.rackMoreDetails)
                             .font(.system(size: 13.5, weight: .semibold))
                     }
-                    .foregroundStyle(.white)
+                    .foregroundStyle(colorScheme == .dark ? Color(hex: 0x0D0D0F) : .white)
                     .frame(maxWidth: .infinity)
                     .frame(height: 40)
-                    .background(Theme.Palette.primaryFill, in: Capsule())
+                    .background(Theme.Palette.textPrimary, in: Capsule())
                 }
                 .buttonStyle(PressableButtonStyle(scale: 0.96))
 
                 Button(action: onTogglePin) {
                     Image(systemName: record.isPinned ? "pin.slash.fill" : "pin.fill")
                         .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(record.isPinned ? Theme.Palette.primary : Theme.Palette.textSecondary)
+                        .foregroundStyle(record.isPinned ? Theme.Palette.textPrimary : Theme.Palette.textSecondary)
                         .frame(width: 40, height: 40)
                         .background(Theme.Palette.surfaceSunken, in: Circle())
                 }

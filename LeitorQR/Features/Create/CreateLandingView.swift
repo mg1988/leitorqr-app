@@ -527,28 +527,13 @@ struct CreateLandingView: View {
         } label: {
             ZStack {
                 Circle()
-                    .fill(
-                        isFiltered
-                            ? (colorScheme == .dark ? Color.white : Color(hex: 0x0D0D0F))
-                            : (colorScheme == .dark ? Theme.Palette.surfaceElevated : Color.white)
-                    )
+                    .fill(colorScheme == .dark ? Color.white : Color(hex: 0x0D0D0F))
                     .frame(width: 34, height: 34)
-                    .shadow(color: Color.black.opacity(colorScheme == .dark ? 0.25 : 0.08), radius: 10, x: 0, y: 3)
-                    .overlay(
-                        Circle()
-                            .strokeBorder(
-                                isFiltered ? Color.clear : Theme.Palette.border.opacity(0.6),
-                                lineWidth: 0.75
-                            )
-                    )
+                    .shadow(color: Color.black.opacity(colorScheme == .dark ? 0.25 : 0.12), radius: 8, x: 0, y: 3)
 
                 Image(systemName: "line.3.horizontal.decrease")
                     .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(
-                        isFiltered
-                            ? (colorScheme == .dark ? Color(hex: 0x0D0D0F) : Color.white)
-                            : (colorScheme == .dark ? Color.white : Color(hex: 0x0D0D0F))
-                    )
+                    .foregroundStyle(colorScheme == .dark ? Color(hex: 0x0D0D0F) : Color.white)
             }
             .contentShape(Circle())
         }

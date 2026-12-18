@@ -1,7 +1,6 @@
 import SwiftUI
 
-/// 创建页背景（2026-12-13 按「蓝白渐变」参考稿重做）：
-/// 顶部浅蓝 → 页面底色的竖向渐变，右上角一枚淡蓝光晕。用户本次明确要求渐变，取代 11-27 的「不用渐变」规则。
+/// 创建页背景：高级金属黑曜石 / 陶瓷白单色渐变氛围，与引导页、付费墙、模板首页完全统一。
 struct CreateScreenBackground: View {
 
     @Environment(\.colorScheme) private var colorScheme
@@ -10,20 +9,25 @@ struct CreateScreenBackground: View {
         ZStack {
             LinearGradient(
                 colors: colorScheme == .dark
-                    ? [Color(hex: 0x111A2E), Theme.Palette.background]
-                    : [Color(hex: 0xDCE7FF), Color(hex: 0xEEF3FD), Theme.Palette.background],
+                    ? [Color(red: 0.06, green: 0.06, blue: 0.075), MonochromePalette.canvas(.dark)]
+                    : [Color(red: 0.945, green: 0.945, blue: 0.955), MonochromePalette.canvas(.light)],
                 startPoint: .top,
                 endPoint: .center
             )
             .ignoresSafeArea()
 
-            Circle()
-                .fill(Theme.Palette.primary.opacity(colorScheme == .dark ? 0.14 : 0.10))
-                .frame(width: 320, height: 320)
-                .blur(radius: 90)
-                .offset(x: 140, y: -300)
-                .ignoresSafeArea()
-                .allowsHitTesting(false)
+            // 右上角极淡银白金属高光，营造拉丝质感氛围（无彩色）。
+            RadialGradient(
+                colors: [
+                    (colorScheme == .dark ? Color.white.opacity(0.08) : Color.black.opacity(0.035)),
+                    .clear
+                ],
+                center: .topTrailing,
+                startRadius: 20,
+                endRadius: 380
+            )
+            .ignoresSafeArea()
+            .allowsHitTesting(false)
         }
     }
 }

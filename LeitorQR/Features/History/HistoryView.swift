@@ -363,10 +363,7 @@ struct HistoryView: View {
 
                 Spacer(minLength: 8)
 
-                HStack(spacing: 8) {
-                    proPillButton
-                    navMenuButton
-                }
+                navMenuButton
             }
         }
         .padding(.horizontal, Theme.Spacing.pageMargin)
@@ -391,36 +388,6 @@ struct HistoryView: View {
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(isSelected ? [.isSelected] : [])
-    }
-
-    /// 导航栏右上角 PRO 按钮：与模板页同款白底胶囊 + 皇冠 + PRO 字样。
-    private var proPillButton: some View {
-        Button {
-            proPortal.openCrown(isPremium: subscriptions.isPremium)
-        } label: {
-            HStack(spacing: 6) {
-                Image(systemName: "crown.fill")
-                    .font(.system(size: 12, weight: .bold))
-                Text(L10n.Paywall.proBadge)
-                    .font(.system(size: 13, weight: .heavy, design: .rounded))
-                    .tracking(0.8)
-            }
-            .foregroundStyle(colorScheme == .dark ? .white : Color(hex: 0x0D0D0F))
-            .padding(.horizontal, 14)
-            .padding(.vertical, 8)
-            .background(
-                Capsule(style: .continuous)
-                    .fill(colorScheme == .dark ? Theme.Palette.surfaceElevated : Color.white)
-                    .shadow(color: Color.black.opacity(colorScheme == .dark ? 0.25 : 0.07), radius: 12, x: 0, y: 4)
-            )
-            .overlay(
-                Capsule(style: .continuous)
-                    .strokeBorder(Theme.Palette.border.opacity(0.6), lineWidth: 0.75)
-            )
-        }
-        .buttonStyle(PressableButtonStyle(scale: 0.94))
-        .accessibilityLabel(L10n.Pro.entry)
-        .accessibilityValue(subscriptions.isPremium ? L10n.Pro.active : L10n.Pro.inactive)
     }
 
     /// 导航栏右上角圆形菜单按钮：与模板页 `+` 同尺寸深黑圆钮，收纳排序、筛选、批量、导入导出与清空。

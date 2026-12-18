@@ -23,34 +23,36 @@ struct ProCrownButton: View {
     private var isPremium: Bool { subscriptions.isPremium }
 
     var body: some View {
-        Button {
-            portal.openCrown(isPremium: isPremium)
-        } label: {
-            switch style {
-            case .navigation:
-                // iOS 26+ 的 toolbar 已经自动给 Button 一份圆形玻璃底；再自己画一层
-                // fill + strokeBorder 就成了两个同心圆（实测截图很明显）。低版本没有
-                // 自动底，才自己做一份，保持同一套控件观感。
-                if #available(iOS 26.0, *) {
+        if !isPremium {
+            Button {
+                portal.openCrown(isPremium: isPremium)
+            } label: {
+                switch style {
+                case .navigation:
+                    // iOS 26+ 的 toolbar 已经自动给 Button 一份圆形玻璃底；再自己画一层
+                    // fill + strokeBorder 就成了两个同心圆（实测截图很明显）。低版本没有
+                    // 自动底，才自己做一份，保持同一套控件观感。
+                    if #available(iOS 26.0, *) {
+                        crown
+                            .frame(width: 32, height: 32)
+                            .contentShape(Circle())
+                    } else {
+                        crown
+                            .frame(width: 32, height: 32)
+                            .background(Circle().fill(navigationFill))
+                            .overlay(Circle().strokeBorder(navigationBorder, lineWidth: 0.5))
+                    }
+                case .glass:
                     crown
-                        .frame(width: 32, height: 32)
+                        .frame(width: 40, height: 40)
                         .contentShape(Circle())
-                } else {
-                    crown
-                        .frame(width: 32, height: 32)
-                        .background(Circle().fill(navigationFill))
-                        .overlay(Circle().strokeBorder(navigationBorder, lineWidth: 0.5))
+                        .glassSurface(.circle, tone: .dark, interactive: true)
                 }
-            case .glass:
-                crown
-                    .frame(width: 40, height: 40)
-                    .contentShape(Circle())
-                    .glassSurface(.circle, tone: .dark, interactive: true)
             }
+            .buttonStyle(.plain)
+            .accessibilityLabel(L10n.Pro.entry)
+            .accessibilityValue(L10n.Pro.inactive)
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel(L10n.Pro.entry)
-        .accessibilityValue(isPremium ? L10n.Pro.active : L10n.Pro.inactive)
     }
 
     private var crown: some View {

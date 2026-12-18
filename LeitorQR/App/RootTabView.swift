@@ -1,13 +1,17 @@
+import AVFoundation
+import ImageIO
+import Photos
 import SwiftData
 import SwiftUI
+import UIKit
 
-/// 根容器：底栏三个页签（Criar / Histórico / Ajustes），全局悬浮一个黑色圆形扫码按钮，
-/// 点它全屏覆盖扫码页。用系统 TabView；付费墙是唯一的全局 fullScreenCover 覆盖层。
+/// 根容器：系统原生底栏五个页签（扫码 / 创建 / 验证器 / 历史 / 设置）；付费墙是唯一的全局 fullScreenCover 覆盖层。
 struct RootTabView: View {
 
     enum Tab: String, Hashable, CaseIterable, Identifiable {
         case scan
         case create
+        case authenticator
         case history
         case settings
 
@@ -17,6 +21,7 @@ struct RootTabView: View {
             switch self {
             case .scan: return L10n.Tab.scan
             case .create: return L10n.Create.navTemplates
+            case .authenticator: return "验证器"
             case .history: return L10n.Tab.history
             case .settings: return L10n.Tab.settings
             }
@@ -26,6 +31,7 @@ struct RootTabView: View {
             switch self {
             case .scan: return "qrcode.viewfinder"
             case .create: return "qrcode"
+            case .authenticator: return "lock.shield"
             case .history: return "clock.arrow.circlepath"
             case .settings: return "gearshape"
             }
@@ -36,20 +42,12 @@ struct RootTabView: View {
     @EnvironmentObject private var subscriptions: SubscriptionManager
     @AppStorage(AppAppearance.storageKey) private var appearanceRaw: String = AppAppearance.system.rawValue
     @State private var selectedTab: Tab = RootTabView.initialTab
-    /// 扫码是全局悬浮按钮弹出的全屏覆盖页，不属于任何一个页签。
-    @State private var showScanner = false
-    /// 冷启动直接进扫码页只做一次。
-    @State private var didAutoPresentScanner = false
     /// 付费墙全项目只有一处呈现（下面的 fullScreenCover）。
     /// 页面里再挂 sheet 会造成两个 presentation 互相吞掉、结果页消失、相机永久暂停。
     @ObservedObject private var paywallTrigger = PaywallTriggerManager.shared
     @ObservedObject private var proPortal = ProPortal.shared
     @ObservedObject private var language = LanguageManager.shared
     @State private var hasCheckedColdLaunch = false
-    /// 当前页签栈里是否已经推进到二级页面（二级页面会隐藏页签栏，悬浮扫码按钮也一起收起）。
-    @State private var isSecondaryPageActive = false
-    /// 底部悬浮分段栏的实测高度，通过 `tabBarInset` 传给各页预留空间，避免遮挡卡片或列表。
-    @State private var tabBarHeight: CGFloat = 62
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// 首次安装盖在 TabView 上的一层：先是引导，最后一步直接切到付费墙（同一层里切换，
     /// 不先露出主页再弹）。这一层在的时候扫码页不启动相机：系统相机权限框要等用户真正看到扫码页才弹。
@@ -100,14 +98,14 @@ struct RootTabView: View {
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: .switchToScanTab)) { _ in
-            presentScanner()
+            selectedTab = .scan
         }
         // 小组件 / 控制中心通过 `leitorqr://scan` 回到扫码页。
         .onOpenURL { url in
             guard url.scheme?.lowercased() == "leitorqr" else { return }
             switch url.host {
             case "scan":
-                presentScanner()
+                selectedTab = .scan
             case "history":
                 selectedTab = .history
             default:
@@ -147,10 +145,6 @@ struct RootTabView: View {
             paywallTrigger.markSubscriptionRefreshCompleted(isPremium: subscriptions.isPremium)
         }
         .modifier(DebugLaunchModifier())
-        .onAppear { maybeAutoPresentScanner() }
-        .onChange(of: launchOverlay == nil) { _, ready in
-            if ready { maybeAutoPresentScanner() }
-        }
         #if DEBUG
         .fullScreenCover(isPresented: $showLanguagePicker) {
             NavigationStack { LanguageSelectionView() }
@@ -173,78 +167,50 @@ struct RootTabView: View {
         .id(language.revision)
     }
 
-    // MARK: - 页签 + 分段式悬浮底栏（右侧独立扫码按钮）
+    // MARK: - 系统原生底部标签栏（扫码 / 创建 / 验证器 / 历史 / 设置）
 
-    /// 三个页签复用 TabView 保持各页 NavigationStack 状态，隐藏系统原生底栏，
-    /// 由 ZStack 底部悬浮的分段式胶囊 TabBar + 右侧独立圆形扫码按钮承接导航与扫码入口。
-    /// 使用 ZStack 而非外层 safeAreaInset，确保底部安全区与底栏背后透出页面灰底与游鱼背景，不再出现白色断层。
+    /// 使用系统原生 `TabView`，包含 5 个标签：扫码、创建、验证器、历史、设置。
+    /// 选中色统一为高级黑白单色（浅色曜石黑，深色纯白）。
     private var tabContainer: some View {
-        ZStack(alignment: .bottom) {
-            Color(light: 0xF5F5F7, dark: 0x0B0E14)
-                .ignoresSafeArea()
+        TabView(selection: $selectedTab) {
+            ScannerView(isActive: launchOverlay == nil && selectedTab == .scan)
+                .tabItem {
+                    Label(Tab.scan.title, systemImage: Tab.scan.icon)
+                }
+                .tag(Tab.scan)
 
-            TabView(selection: $selectedTab) {
-                CreateLandingView()
-                    .toolbar(.hidden, for: .tabBar)
-                    .tag(Tab.create)
+            CreateLandingView()
+                .tabItem {
+                    Label(Tab.create.title, systemImage: Tab.create.icon)
+                }
+                .tag(Tab.create)
 
-                HistoryView()
-                    .toolbar(.hidden, for: .tabBar)
-                    .tag(Tab.history)
+            AuthenticatorView(embeddedInTab: true)
+                .tabItem {
+                    Label(Tab.authenticator.title, systemImage: Tab.authenticator.icon)
+                }
+                .tag(Tab.authenticator)
 
-                SettingsView()
-                    .safeAreaPadding(.bottom, isSecondaryPageActive ? 0 : tabBarHeight)
-                    .toolbar(.hidden, for: .tabBar)
-                    .tag(Tab.settings)
-            }
-            .environment(\.tabBarInset, isSecondaryPageActive ? 0 : tabBarHeight)
-            .tint(Theme.Palette.primary)
-            .onPreferenceChange(SecondaryPageActiveKey.self) { isSecondaryPageActive = $0 }
+            HistoryView()
+                .tabItem {
+                    Label(Tab.history.title, systemImage: Tab.history.icon)
+                }
+                .tag(Tab.history)
 
-            if !isSecondaryPageActive {
-                FloatingSegmentedTabBar(selection: $selectedTab, onScanTap: presentScanner)
-                    .onPreferenceChange(TabBarHeightKey.self) { height in
-                        if height > 0 { tabBarHeight = height }
-                    }
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
-                    .allowsHitTesting(launchOverlay == nil)
-                    .accessibilityHidden(launchOverlay != nil)
-            }
+            SettingsView()
+                .tabItem {
+                    Label(Tab.settings.title, systemImage: Tab.settings.icon)
+                }
+                .tag(Tab.settings)
         }
-        .animation(Theme.Motion.snappy, value: isSecondaryPageActive)
-        .fullScreenCover(isPresented: $showScanner) { scannerPage }
-    }
-
-    private var scannerPage: some View {
-        ScannerView(isActive: launchOverlay == nil, onClose: dismissScanner)
-            .environment(\.layoutDirection, language.layoutDirection)
-            .environment(\.locale, language.locale)
-            .preferredColorScheme(currentColorScheme)
-    }
-
-    private func presentScanner() {
-        showScanner = true
-    }
-
-    private func dismissScanner() {
-        showScanner = false
-    }
-
-    /// 冷启动像以前一样直接进入扫码页（全屏）。引导 / 付费墙盖着的时候不弹；
-    /// 截图自动化只有在明确要求 startTab=scan 时才自动打开，免得把要验收的页签挡住。
-    private func maybeAutoPresentScanner() {
-        guard !didAutoPresentScanner, launchOverlay == nil, RootTabView.startsOnScanner else { return }
-        didAutoPresentScanner = true
-        DispatchQueue.main.async {
-            withAnimation(Theme.Motion.smooth) { showScanner = true }
-        }
+        .environment(\.tabBarInset, 0)
+        .tint(Color(light: 0x0D0D0F, dark: 0xFFFFFF))
     }
 
     private static var shouldShowOnboarding: Bool {
         #if DEBUG
-        // LEITORQR_ONBOARDING=1 强制显示；其他截图 / 自动化参数一律跳过，免得每张截图都拍到引导。
+        // LEITORQR_ONBOARDING=1 强制显示（不改 completedKey，不影响线上老用户）。
         if DebugLaunchOptions.forceOnboarding { return true }
-        if DebugLaunchOptions.isAutomation { return false }
         #endif
         return !UserDefaults.standard.bool(forKey: OnboardingView.completedKey)
     }
@@ -258,16 +224,8 @@ struct RootTabView: View {
     /// 「啥也没干就跳到首页」就是之前的自动收起）。
     private func finishOnboarding() {
         UserDefaults.standard.set(true, forKey: OnboardingView.completedKey)
-        selectedTab = .create
-        let knownPremium = subscriptions.hasCompletedInitialRefresh && subscriptions.isPremium
-        if !knownPremium {
-            paywallTrigger.noteOnboardingPaywallShown()
-            withAnimation(reduceMotion ? .easeOut(duration: 0.2) : .smooth(duration: 0.4)) {
-                launchOverlay = .paywall
-            }
-        } else {
-            dismissLaunchOverlay()
-        }
+        selectedTab = .scan
+        dismissLaunchOverlay()
     }
 
     private func closeOnboardingPaywall(purchased: Bool) {
@@ -286,19 +244,10 @@ struct RootTabView: View {
     private static var initialTab: Tab {
         #if DEBUG
         if let raw = DebugLaunchOptions.startTab, let tab = Tab(rawValue: raw) {
-            // 扫码已不是页签：落到 Criar，再由 startsOnScanner 冷启动弹出扫码页。
-            return tab == .scan ? .create : tab
+            return tab
         }
         #endif
-        return .create
-    }
-
-    /// 是否在冷启动后直接打开全屏扫码页（保持「扫码优先」的旧体验）。
-    private static var startsOnScanner: Bool {
-        #if DEBUG
-        if DebugLaunchOptions.isAutomation { return DebugLaunchOptions.startTab == "scan" }
-        #endif
-        return true
+        return .scan
     }
 }
 
@@ -415,540 +364,1191 @@ extension Notification.Name {
 ///
 /// - 每页上半部分是用 SwiftUI 现画的插画，用的是 App 自己的渲染器和配色，所见即所得；不用位图。
 /// - 插画动画只在第一次翻到那一页时播一次，播完停在终态；不循环。减弱动态效果时直接显示终态。
-/// - 纯色背景、无渐变；主按钮 iOS 26 原生液态玻璃（品牌蓝），低版本实心胶囊。
-/// - 右上角「跳过」直接结束引导；最后一页按钮「开始扫码」结束后回到扫码页，这时才弹系统相机权限框。
+// MARK: - Monochrome Onboarding Kit（黑白曜石 / 陶瓷白高级风）
+
+enum MonochromePalette {
+    static func canvas(_ scheme: ColorScheme) -> Color {
+        scheme == .dark ? Color(red: 0.028, green: 0.028, blue: 0.034) : Color(red: 0.968, green: 0.968, blue: 0.976)
+    }
+
+    static func primaryText(_ scheme: ColorScheme) -> Color {
+        scheme == .dark ? .white : Color(red: 0.06, green: 0.06, blue: 0.08)
+    }
+
+    static func secondaryText(_ scheme: ColorScheme) -> Color {
+        scheme == .dark ? Color.white.opacity(0.64) : Color.black.opacity(0.56)
+    }
+
+    static func tertiaryText(_ scheme: ColorScheme) -> Color {
+        scheme == .dark ? Color.white.opacity(0.42) : Color.black.opacity(0.40)
+    }
+
+    static func surface(_ scheme: ColorScheme, active: Bool = false) -> Color {
+        if scheme == .dark {
+            return active ? Color.white.opacity(0.12) : Color.white.opacity(0.055)
+        } else {
+            return active ? Color.white : Color.black.opacity(0.04)
+        }
+    }
+
+    static func stroke(_ scheme: ColorScheme, active: Bool = false) -> Color {
+        if scheme == .dark {
+            return active ? Color.white.opacity(0.95) : Color.white.opacity(0.12)
+        } else {
+            return active ? Color.black.opacity(0.92) : Color.black.opacity(0.10)
+        }
+    }
+
+    static func ctaBackground(_ scheme: ColorScheme) -> LinearGradient {
+        if scheme == .dark {
+            return LinearGradient(colors: [Color.white, Color(white: 0.90)], startPoint: .top, endPoint: .bottom)
+        } else {
+            return LinearGradient(colors: [Color(white: 0.09), Color(white: 0.02)], startPoint: .top, endPoint: .bottom)
+        }
+    }
+
+    static func ctaForeground(_ scheme: ColorScheme) -> Color {
+        scheme == .dark ? .black : .white
+    }
+
+    static func invertedBg(_ scheme: ColorScheme) -> Color {
+        scheme == .dark ? .white : Color(white: 0.07)
+    }
+
+    static func invertedFg(_ scheme: ColorScheme) -> Color {
+        scheme == .dark ? .black : .white
+    }
+}
+
+private struct OnboardingGoalOption: Identifiable, Hashable {
+    let id: String
+    let title: String
+    let icon: String
+}
+
+private enum MonochromeOnboardingStep: Int, CaseIterable {
+    case heroShowcase = 0
+    case matrixWall = 1
+    case setupCeremony = 2
+    case paywall = 3
+    case permissions = 4
+}
+
+/// 首次启动 5 步黑白奢华引导流程：
+/// 1. 可轻触脉冲模拟的主视觉展台
+/// 2. 三列无限视差瀑布墙（使用 App 真实 28 张社交/条码卡片素材）+ 目标选择
+/// 3. 专属工作台初始化仪式
+/// 4. 黑白风一次性买断付费墙（已解锁自动跳过）
+/// 5. 相机 + 相册真实权限就绪页
 struct OnboardingView: View {
 
     static let completedKey = "onboarding.completed.v1"
 
     let onFinish: () -> Void
 
-    @State private var page = {
+    @EnvironmentObject private var subscriptions: SubscriptionManager
+    @ObservedObject private var paywallTrigger = PaywallTriggerManager.shared
+    @Environment(\.colorScheme) private var colorScheme
+
+    private static let goals: [OnboardingGoalOption] = [
+        .init(id: "scan", title: "极速扫码", icon: "qrcode.viewfinder"),
+        .init(id: "social", title: "社交名片", icon: "person.2.fill"),
+        .init(id: "barcode", title: "商品条码", icon: "barcode"),
+        .init(id: "privacy", title: "本地隐私", icon: "lock.shield.fill")
+    ]
+
+    @State private var currentStep: MonochromeOnboardingStep = {
         #if DEBUG
-        if let raw = DebugLaunchOptions.onboardingPage { return raw }
+        if let raw = DebugLaunchOptions.onboardingPage,
+           let step = MonochromeOnboardingStep(rawValue: raw) {
+            return step
+        }
         #endif
-        return 0
+        return .heroShowcase
     }()
-    private let lastPage = 2
-
-    var body: some View {
-        VStack(spacing: 0) {
-            HStack {
-                Spacer()
-                Button(L10n.Onboarding.skip, action: onFinish)
-                    .font(.body.weight(.medium))
-                    .foregroundStyle(Theme.Palette.textSecondary)
-                    .opacity(page < lastPage ? 1 : 0)
-                    .disabled(page >= lastPage)
-                    .accessibilityHidden(page >= lastPage)
-            }
-            .frame(height: 44)
-            .padding(.horizontal, Theme.Spacing.pageMargin)
-
-            TabView(selection: $page) {
-                OnboardingPage(
-                    isCurrent: page == 0,
-                    title: L10n.Onboarding.scanTitle,
-                    message: L10n.Onboarding.scanBody
-                ) {
-                    OnboardingScanArt(isCurrent: page == 0)
-                }
-                .tag(0)
-
-                OnboardingPage(
-                    isCurrent: page == 1,
-                    title: L10n.Onboarding.createTitle,
-                    message: L10n.Onboarding.createBody
-                ) {
-                    OnboardingCreateArt(isCurrent: page == 1)
-                }
-                .tag(1)
-
-                OnboardingPage(
-                    isCurrent: page == 2,
-                    title: L10n.Onboarding.privacyTitle,
-                    message: L10n.Onboarding.privacyBody
-                ) {
-                    OnboardingPrivacyArt(isCurrent: page == 2)
-                }
-                .tag(2)
-            }
-            .tabViewStyle(.page(indexDisplayMode: .never))
-
-            VStack(spacing: 14) {
-                OnboardingDots(count: lastPage + 1, current: page)
-
-                // 固定占两行高度：翻到最后一页时出现，版面不跳。
-                Text(L10n.Onboarding.cameraNote)
-                    .font(.footnote)
-                    .foregroundStyle(Theme.Palette.textSecondary)
-                    .multilineTextAlignment(.center)
-                    .lineLimit(2)
-                    .frame(maxWidth: .infinity, minHeight: 36)
-                    .opacity(page == lastPage ? 1 : 0)
-                    .accessibilityHidden(page != lastPage)
-
-                Button(action: advance) {
-                    Text(page < lastPage ? L10n.Onboarding.next : L10n.Onboarding.start)
-                        .font(.body.weight(.semibold))
-                        .frame(maxWidth: .infinity)
-                        .frame(minHeight: 30)
-                        .contentTransition(.opacity)
-                }
-                .modifier(OnboardingPrimaryButtonStyle())
-            }
-            .padding(.horizontal, Theme.Spacing.pageMargin)
-            .padding(.bottom, Theme.Spacing.m)
-        }
-        .background(Theme.Palette.background.ignoresSafeArea())
-        .sensoryFeedback(.selection, trigger: page)
-        .animation(Theme.Motion.smooth, value: page)
-    }
-
-    private func advance() {
-        guard page < lastPage else {
-            onFinish()
-            return
-        }
-        withAnimation(Theme.Motion.smooth) { page += 1 }
-    }
-}
-
-/// 一页：上面插画（按可用高度等比缩放，永远完整显示），下面标题 + 说明。
-private struct OnboardingPage<Art: View>: View {
-    let isCurrent: Bool
-    let title: String
-    let message: String
-    @ViewBuilder var art: () -> Art
-
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var shown = false
-
-    var body: some View {
-        VStack(spacing: 20) {
-            GeometryReader { proxy in
-                let scale = min(1, proxy.size.width / 300, proxy.size.height / 320)
-                art()
-                    .frame(width: 300, height: 320)
-                    .scaleEffect(scale)
-                    .frame(width: proxy.size.width, height: proxy.size.height)
-            }
-            .frame(maxHeight: 340)
-            .accessibilityHidden(true)
-
-            VStack(spacing: 10) {
-                Text(title)
-                    .font(.system(size: 28, weight: .bold))
-                    .foregroundStyle(Theme.Palette.textPrimary)
-                    .multilineTextAlignment(.center)
-                    .lineLimit(2)
-                    .minimumScaleFactor(0.8)
-
-                Text(message)
-                    .font(.body)
-                    .foregroundStyle(Theme.Palette.textSecondary)
-                    .multilineTextAlignment(.center)
-                    .lineLimit(3)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .padding(.horizontal, 32)
-            .opacity(shown ? 1 : 0)
-            .offset(y: shown || reduceMotion ? 0 : 14)
-            .layoutPriority(1)
-        }
-        .padding(.vertical, 8)
-        .onAppear(perform: reveal)
-        .onChange(of: isCurrent) { _, current in
-            if current { reveal() }
-        }
-    }
-
-    private func reveal() {
-        guard isCurrent, !shown else { return }
-        withAnimation(Theme.Motion.resolve(Theme.Motion.smooth, reduceMotion: reduceMotion).delay(0.1)) {
-            shown = true
-        }
-    }
-}
-
-// MARK: 第 1 页插画：取景框锁定
-
-/// 深色「取景器」面板里一张码：取景框从大到小收拢、贴合到码上并变成薄荷绿，
-/// 随后底部出现「链接安全」——和扫码页命中时的反馈一样。
-private struct OnboardingScanArt: View {
-    let isCurrent: Bool
-
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var code: UIImage?
-    @State private var locked = false
-    @State private var verdict = false
-    @State private var played = false
-
-    private static let panel = Color(hex: 0x0B0E14)
-    private static let mint = Color(hex: 0x34D399)
+    @State private var selectedGoal: OnboardingGoalOption = goals[0]
 
     var body: some View {
         ZStack {
-            RoundedRectangle(cornerRadius: 36, style: .continuous)
-                .fill(Self.panel)
+            MonochromePalette.canvas(colorScheme).ignoresSafeArea()
+
+            stepContent
+                .id(currentStep)
+                .transition(.asymmetric(
+                    insertion: .opacity.combined(with: .scale(scale: 0.985)),
+                    removal: .opacity
+                ))
+        }
+        .animation(.easeInOut(duration: 0.36), value: currentStep)
+    }
+
+    @ViewBuilder
+    private var stepContent: some View {
+        switch currentStep {
+        case .heroShowcase:
+            OnboardingHeroStageView(
+                onSkip: { advance(to: .permissions) },
+                onNext: { advance(to: .matrixWall) }
+            )
+        case .matrixWall:
+            OnboardingMatrixGoalView(
+                goals: Self.goals,
+                primaryGoal: $selectedGoal
+            ) {
+                advance(to: .setupCeremony)
+            }
+        case .setupCeremony:
+            OnboardingSetupCeremonyView(selectedGoal: selectedGoal) {
+                let knownPremium = subscriptions.hasCompletedInitialRefresh && subscriptions.isPremium
+                if knownPremium {
+                    advance(to: .permissions)
+                } else {
+                    paywallTrigger.noteOnboardingPaywallShown()
+                    advance(to: .paywall)
+                }
+            }
+        case .paywall:
+            PaywallView(
+                showsCloseButton: true,
+                triggerReason: .onboarding,
+                selectedGoalTitle: selectedGoal.title,
+                onClose: { purchased in
+                    if !purchased {
+                        paywallTrigger.recordOnboardingPaywallDismissed()
+                    }
+                    advance(to: .permissions)
+                }
+            )
+        case .permissions:
+            MonochromePermissionsView {
+                UINotificationFeedbackGenerator().notificationOccurred(.success)
+                onFinish()
+            }
+        }
+    }
+
+    private func advance(to next: MonochromeOnboardingStep) {
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        currentStep = next
+    }
+}
+
+// MARK: - 第 1 步：可轻触模拟识别脉冲的主视觉引导页
+
+private struct OnboardingHeroStageView: View {
+    let onSkip: () -> Void
+    let onNext: () -> Void
+
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    @State private var contentVisible = false
+    @State private var tapPulseCount = 0
+    @State private var showVerifiedToast = false
+    @State private var rippleExpanded = false
+    @State private var scanLineOffset: CGFloat = -78
+
+    private var canvas: Color { MonochromePalette.canvas(colorScheme) }
+
+    var body: some View {
+        ZStack(alignment: .bottom) {
+            canvas.ignoresSafeArea()
 
             VStack(spacing: 0) {
-                Spacer(minLength: 0)
+                HStack {
+                    Text("QR & BARCODE")
+                        .font(.system(size: 10.5, weight: .bold, design: .rounded))
+                        .tracking(2.0)
+                        .foregroundStyle(MonochromePalette.tertiaryText(colorScheme))
+                    Spacer()
+                    Button(L10n.Onboarding.skip, action: onSkip)
+                        .font(.system(size: 14, weight: .medium))
+                        .foregroundStyle(MonochromePalette.secondaryText(colorScheme))
+                }
+                .padding(.horizontal, 24)
+                .padding(.top, 8)
+                .frame(height: 44)
+
+                Spacer(minLength: 8)
 
                 ZStack {
-                    if let code {
-                        Image(uiImage: code)
-                            .interpolation(.none)
-                            .resizable()
-                            .scaledToFit()
-                            .frame(width: 140, height: 140)
-                            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    heroMediaStage
+                        .padding(.horizontal, colorScheme == .dark ? 0 : 24)
+
+                    if tapPulseCount > 0 && !reduceMotion {
+                        Circle()
+                            .strokeBorder(Color.white.opacity(rippleExpanded ? 0.0 : 0.72), lineWidth: rippleExpanded ? 1.0 : 2.6)
+                            .frame(width: rippleExpanded ? 290 : 72, height: rippleExpanded ? 290 : 72)
+                            .allowsHitTesting(false)
                     }
-
-                    OnboardingFinderCorners()
-                        .stroke(
-                            locked ? Self.mint : Color.white.opacity(0.85),
-                            style: StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round)
-                        )
-                        .frame(width: locked ? 168 : 216, height: locked ? 168 : 216)
                 }
-                .frame(width: 230, height: 230)
+                .overlay(alignment: .bottom) {
+                    HStack(spacing: 6) {
+                        Image(systemName: showVerifiedToast ? "checkmark.circle.fill" : "qrcode.viewfinder")
+                            .font(.system(size: 11, weight: .bold))
+                        Text(showVerifiedToast ? "已识别 · 离线本地安全解析" : "轻触卡片体验极速识别")
+                            .font(.system(size: 11, weight: .semibold, design: .rounded))
+                            .lineLimit(1)
+                    }
+                    .foregroundStyle(showVerifiedToast ? Color.black : Color.white.opacity(0.92))
+                    .padding(.horizontal, 13)
+                    .padding(.vertical, 7)
+                    .background(showVerifiedToast ? Color.white : Color.black.opacity(0.56), in: Capsule())
+                    .overlay(Capsule().strokeBorder(Color.white.opacity(showVerifiedToast ? 1.0 : 0.22), lineWidth: 0.7))
+                    .shadow(color: .black.opacity(0.28), radius: 10, y: 4)
+                    .animation(.spring(response: 0.32, dampingFraction: 0.76), value: showVerifiedToast)
+                    .padding(.bottom, 16)
+                }
+                .contentShape(Rectangle())
+                .onTapGesture { triggerSimulatedTap() }
 
+                Spacer(minLength: 10)
+
+                VStack(spacing: 12) {
+                    Text("毫秒级识别 · 零追踪 · 纯本地")
+                        .font(.system(size: 11, weight: .semibold, design: .rounded))
+                        .tracking(0.4)
+                        .foregroundStyle(MonochromePalette.primaryText(colorScheme).opacity(0.86))
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 6)
+                        .background(MonochromePalette.surface(colorScheme), in: Capsule())
+                        .overlay(Capsule().strokeBorder(MonochromePalette.stroke(colorScheme), lineWidth: 0.6))
+
+                    Text(L10n.Onboarding.scanTitle)
+                        .font(.system(size: 31, weight: .light, design: .serif))
+                        .tracking(1.1)
+                        .foregroundStyle(MonochromePalette.primaryText(colorScheme))
+                        .multilineTextAlignment(.center)
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.82)
+
+                    Text(L10n.Onboarding.scanBody)
+                        .font(.system(size: 14.5))
+                        .lineSpacing(4)
+                        .foregroundStyle(MonochromePalette.secondaryText(colorScheme))
+                        .multilineTextAlignment(.center)
+                        .lineLimit(3)
+                }
+                .opacity(contentVisible ? 1 : 0)
+                .offset(y: contentVisible ? 0 : 14)
+                .padding(.horizontal, 28)
+                .padding(.bottom, 26)
+
+                MonochromePillButton(title: L10n.Onboarding.next, action: onNext)
+                    .padding(.horizontal, 24)
+                    .padding(.bottom, 24)
+
+                OnboardingProgressDots(activeIndex: 0, totalCount: 3)
+                    .padding(.bottom, 20)
+            }
+        }
+        .onAppear {
+            withAnimation(.easeOut(duration: 0.55)) { contentVisible = true }
+            if !reduceMotion {
+                withAnimation(.easeInOut(duration: 2.4).repeatForever(autoreverses: true)) {
+                    scanLineOffset = 78
+                }
+            }
+        }
+    }
+
+    private var heroMediaStage: some View {
+        ZStack {
+            if NSDataAsset(name: "OnboardingScanHero") != nil {
+                AnimatedGIFView(assetName: "OnboardingScanHero", paused: reduceMotion)
+            } else if UIImage(named: "TemplateCardRings") != nil {
+                Image("TemplateCardRings")
+                    .resizable()
+                    .scaledToFill()
+                    .opacity(0.65)
+            } else {
+                LinearGradient(
+                    colors: [Color(red: 0.12, green: 0.12, blue: 0.15), Color(red: 0.04, green: 0.04, blue: 0.05)],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                )
+            }
+        }
+        .background(Color(white: 0.03))
+        .aspectRatio(480.0 / 520.0, contentMode: .fit)
+        .frame(maxWidth: .infinity)
+        .frame(maxHeight: colorScheme == .dark ? 380 : 345)
+        .clipShape(RoundedRectangle(cornerRadius: colorScheme == .dark ? 0 : 28, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: colorScheme == .dark ? 0 : 28, style: .continuous)
+                .strokeBorder(Color.white.opacity(colorScheme == .dark ? 0 : 0.14), lineWidth: 0.8)
+        )
+        .shadow(color: Color.black.opacity(colorScheme == .dark ? 0 : 0.16), radius: 24, y: 12)
+    }
+
+    private func triggerSimulatedTap() {
+        UIImpactFeedbackGenerator(style: .medium).impactOccurred(intensity: 0.85)
+        tapPulseCount += 1
+        rippleExpanded = false
+        withAnimation(.easeOut(duration: 0.65)) { rippleExpanded = true }
+        withAnimation(.spring(response: 0.28, dampingFraction: 0.75)) { showVerifiedToast = true }
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(130))
+            UINotificationFeedbackGenerator().notificationOccurred(.success)
+            try? await Task.sleep(for: .milliseconds(2200))
+            withAnimation(.easeOut(duration: 0.3)) { showVerifiedToast = false }
+        }
+    }
+}
+
+// MARK: - 第 2 步：三列视差滚动瀑布墙（多样化实拍与模板素材） + 互动目标选择
+
+private struct OnboardingWallCard: Identifiable, Hashable {
+    let id: String
+    let imageName: String
+    let title: String
+    let subtitle: String
+    let badge: String
+
+    static let column0: [OnboardingWallCard] = [
+        .init(id: "wifi", imageName: "OnboardingSceneWifi", title: "Wi-Fi 直连", subtitle: "咖啡馆一键联网", badge: "WIFI"),
+        .init(id: "instagram", imageName: "SocialCard_instagram", title: "Instagram", subtitle: "社交主页卡片", badge: "IG"),
+        .init(id: "metal", imageName: "SettingsProCardBg", title: "精密引擎", subtitle: "毫秒级本地解码", badge: "PRO"),
+        .init(id: "github", imageName: "SocialCard_github", title: "GitHub", subtitle: "开发者名片", badge: "GIT")
+    ]
+
+    static let column1: [OnboardingWallCard] = [
+        .init(id: "social", imageName: "OnboardingSceneSocial", title: "电子名片", subtitle: "商务社交展示", badge: "VCF"),
+        .init(id: "privacy", imageName: "OnboardingScenePrivacy", title: "离线隐私", subtitle: "密钥仅存本机", badge: "2FA"),
+        .init(id: "rings", imageName: "TemplateCardRings", title: "几何模板", subtitle: "高级金属质感", badge: "ART"),
+        .init(id: "youtube", imageName: "SocialCard_youtube", title: "YouTube", subtitle: "频道直达卡", badge: "YTB")
+    ]
+
+    static let column2: [OnboardingWallCard] = [
+        .init(id: "barcode", imageName: "OnboardingSceneBarcode", title: "商品条码", subtitle: "零售包装识别", badge: "EAN"),
+        .init(id: "poster", imageName: "PaywallHeroPoster", title: "极速扫码", subtitle: "全格式识别", badge: "QR"),
+        .init(id: "louvers", imageName: "TemplateCardLouvers", title: "光影纹理", subtitle: "曜石暗黑风格", badge: "UI"),
+        .init(id: "spotify", imageName: "SocialCard_spotify", title: "Spotify", subtitle: "音乐歌单分享", badge: "SPT")
+    ]
+}
+
+private struct OnboardingWallCardView: View {
+    let card: OnboardingWallCard
+    let width: CGFloat
+    let height: CGFloat
+
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
+
+        ZStack(alignment: .bottomLeading) {
+            Group {
+                if UIImage(named: card.imageName) != nil {
+                    Image(card.imageName)
+                        .resizable()
+                        .scaledToFill()
+                } else {
+                    LinearGradient(
+                        colors: [Color(hex: 0x242429), Color(hex: 0x0E0E11)],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                }
+            }
+            .frame(width: width, height: height)
+            .clipped()
+
+            LinearGradient(
+                colors: [
+                    .clear,
+                    Color.black.opacity(0.18),
+                    Color.black.opacity(0.80)
+                ],
+                startPoint: .center,
+                endPoint: .bottom
+            )
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(card.badge)
+                    .font(.system(size: 7.5, weight: .bold, design: .monospaced))
+                    .foregroundStyle(Color.white.opacity(0.85))
+                    .padding(.horizontal, 5)
+                    .padding(.vertical, 1.5)
+                    .background(Color.black.opacity(0.45), in: Capsule())
+                    .overlay(Capsule().strokeBorder(Color.white.opacity(0.22), lineWidth: 0.5))
+
+                Text(card.title)
+                    .font(.system(size: 11.5, weight: .bold, design: .rounded))
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+
+                Text(card.subtitle)
+                    .font(.system(size: 8.5, weight: .medium))
+                    .foregroundStyle(Color.white.opacity(0.76))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+            }
+            .padding(8)
+        }
+        .frame(width: width, height: height)
+        .clipShape(shape)
+        .overlay(
+            shape.strokeBorder(
+                colorScheme == .dark ? Color.white.opacity(0.14) : Color.black.opacity(0.08),
+                lineWidth: 0.75
+            )
+        )
+        .shadow(
+            color: Color.black.opacity(colorScheme == .dark ? 0.34 : 0.10),
+            radius: 8,
+            x: 0,
+            y: 3
+        )
+    }
+}
+
+private struct OnboardingMatrixGoalView: View {
+    let goals: [OnboardingGoalOption]
+    @Binding var primaryGoal: OnboardingGoalOption
+    let onNext: () -> Void
+
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var contentVisible = false
+    @State private var selectedIDs: Set<String> = []
+
+    private var canvas: Color { MonochromePalette.canvas(colorScheme) }
+
+    var body: some View {
+        ZStack(alignment: .bottom) {
+            GeometryReader { geo in
+                let gap: CGFloat = 9
+                let colWidth = (geo.size.width - gap * 2 - 16) / 3.0
+                let cardHeight = colWidth * 1.38
+
+                TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: reduceMotion)) { timeline in
+                    let elapsed = reduceMotion ? 0.0 : timeline.date.timeIntervalSinceReferenceDate
+                    HStack(spacing: gap) {
+                        scrollingColumn(cards: OnboardingWallCard.column0, width: colWidth, cardHeight: cardHeight, speed: 16, elapsed: elapsed, reversed: false)
+                        scrollingColumn(cards: OnboardingWallCard.column1, width: colWidth, cardHeight: cardHeight, speed: 12, elapsed: elapsed, reversed: true)
+                        scrollingColumn(cards: OnboardingWallCard.column2, width: colWidth, cardHeight: cardHeight, speed: 18, elapsed: elapsed, reversed: false)
+                    }
+                    .padding(.horizontal, 8)
+                }
+            }
+            .ignoresSafeArea()
+
+            LinearGradient(
+                stops: [
+                    .init(color: canvas.opacity(colorScheme == .dark ? 0.08 : 0.10), location: 0.0),
+                    .init(color: canvas.opacity(colorScheme == .dark ? 0.48 : 0.56), location: 0.40),
+                    .init(color: canvas.opacity(0.95), location: 0.62),
+                    .init(color: canvas, location: 0.76)
+                ],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+            .ignoresSafeArea()
+
+            VStack(spacing: 0) {
+                VStack(spacing: 10) {
+                    Text(L10n.Onboarding.createTitle)
+                        .font(.system(size: 30, weight: .light, design: .serif))
+                        .tracking(1.1)
+                        .foregroundStyle(MonochromePalette.primaryText(colorScheme))
+                        .multilineTextAlignment(.center)
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.82)
+
+                    Text("选择你最常用的场景（可多选）")
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(MonochromePalette.secondaryText(colorScheme))
+                        .multilineTextAlignment(.center)
+                }
+                .opacity(contentVisible ? 1 : 0)
+                .offset(y: contentVisible ? 0 : 16)
+                .padding(.horizontal, 28)
+                .padding(.bottom, 18)
+
+                LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
+                    ForEach(goals) { goal in
+                        goalChip(goal)
+                    }
+                }
+                .opacity(contentVisible ? 1 : 0)
+                .offset(y: contentVisible ? 0 : 14)
+                .padding(.horizontal, 24)
+                .padding(.bottom, 26)
+
+                MonochromeShimmerButton(title: L10n.Onboarding.next, showChevron: true, action: onNext)
+                    .padding(.horizontal, 24)
+                    .padding(.bottom, 24)
+
+                OnboardingProgressDots(activeIndex: 1, totalCount: 3)
+                    .padding(.bottom, 20)
+            }
+        }
+        .onAppear {
+            if selectedIDs.isEmpty {
+                selectedIDs = Set(goals.prefix(2).map(\.id))
+            }
+            withAnimation(.easeOut(duration: 0.6)) { contentVisible = true }
+        }
+    }
+
+    private func scrollingColumn(
+        cards: [OnboardingWallCard],
+        width: CGFloat,
+        cardHeight: CGFloat,
+        speed: Double,
+        elapsed: Double,
+        reversed: Bool
+    ) -> some View {
+        let spacing: CGFloat = 9
+        let stride = cardHeight + spacing
+        let cycle = max(1, CGFloat(cards.count) * stride)
+        let rawOffset = CGFloat(elapsed * speed).truncatingRemainder(dividingBy: cycle)
+        let yOffset = reversed ? (-cycle + rawOffset) : -rawOffset
+
+        return VStack(spacing: spacing) {
+            ForEach(0..<(cards.count * 2), id: \.self) { index in
+                let card = cards[index % cards.count]
+                OnboardingWallCardView(card: card, width: width, height: cardHeight)
+            }
+        }
+        .offset(y: yOffset)
+        .frame(width: width, alignment: .top)
+        .clipped()
+    }
+
+    private func goalChip(_ goal: OnboardingGoalOption) -> some View {
+        let isSelected = selectedIDs.contains(goal.id)
+        let activeBg = MonochromePalette.invertedBg(colorScheme)
+        let activeFg = MonochromePalette.invertedFg(colorScheme)
+        let idleFg = MonochromePalette.primaryText(colorScheme)
+
+        return Button {
+            UISelectionFeedbackGenerator().selectionChanged()
+            withAnimation(.spring(response: 0.28, dampingFraction: 0.78)) {
+                if isSelected && selectedIDs.count > 1 {
+                    selectedIDs.remove(goal.id)
+                    if primaryGoal.id == goal.id, let fallback = goals.first(where: { selectedIDs.contains($0.id) }) {
+                        primaryGoal = fallback
+                    }
+                } else {
+                    selectedIDs.insert(goal.id)
+                    primaryGoal = goal
+                }
+            }
+        } label: {
+            HStack(spacing: 8) {
+                Image(systemName: goal.icon)
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(isSelected ? activeFg : idleFg.opacity(0.82))
+                Text(goal.title)
+                    .font(.system(size: 12.5, weight: .semibold, design: .rounded))
+                    .foregroundStyle(isSelected ? activeFg : idleFg.opacity(0.88))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.82)
                 Spacer(minLength: 0)
+                Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(isSelected ? activeFg : idleFg.opacity(0.28))
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 12)
+            .background(
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .fill(isSelected ? activeBg : MonochromePalette.surface(colorScheme))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .strokeBorder(isSelected ? activeBg : MonochromePalette.stroke(colorScheme), lineWidth: 0.8)
+            )
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+
+
+// MARK: - 第 3 步：专属工作台初始化仪式
+
+private struct OnboardingSetupCeremonyView: View {
+    let selectedGoal: OnboardingGoalOption
+    let onNext: () -> Void
+
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var lineStage = 0
+    @State private var readyCheckCount = 0
+
+    private let checks = [
+        "离线二维码与一维条码引擎就绪",
+        "24 款社交平台专属模板已加载",
+        "本地安全沙盒存储已启用（零上传）"
+    ]
+
+    var body: some View {
+        VStack(spacing: 0) {
+            // 顶部大圆角实拍海报卡片（直接复用内购第一张主海报 PaywallHeroPoster）
+            ZStack(alignment: .bottomLeading) {
+                Group {
+                    if UIImage(named: "PaywallHeroPoster") != nil {
+                        Image("PaywallHeroPoster")
+                            .resizable()
+                            .scaledToFill()
+                    } else if UIImage(named: "OnboardingProPromo") != nil {
+                        Image("OnboardingProPromo")
+                            .resizable()
+                            .scaledToFill()
+                    } else {
+                        Color(white: 0.08)
+                    }
+                }
+                .frame(maxWidth: .infinity)
+                .frame(maxHeight: 330)
+                .clipped()
+
+                LinearGradient(
+                    colors: [.clear, Color.black.opacity(0.18), Color.black.opacity(0.62)],
+                    startPoint: .center,
+                    endPoint: .bottom
+                )
+
+                Text("已为「\(selectedGoal.title)」定制")
+                    .font(.system(size: 11.5, weight: .bold, design: .rounded))
+                    .foregroundStyle(.black)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 6)
+                    .background(Color.white.opacity(0.95), in: Capsule())
+                    .shadow(color: .black.opacity(0.22), radius: 8, y: 3)
+                    .padding(16)
+                    .opacity(lineStage >= 1 ? 1 : 0)
+                    .scaleEffect(lineStage >= 1 ? 1 : 0.92)
+            }
+            .frame(maxWidth: .infinity)
+            .frame(maxHeight: 330)
+            .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 28, style: .continuous)
+                    .strokeBorder(MonochromePalette.stroke(colorScheme), lineWidth: 0.85)
+            )
+            .shadow(color: Color.black.opacity(colorScheme == .dark ? 0.36 : 0.14), radius: 22, y: 10)
+            .padding(.horizontal, 20)
+            .padding(.top, 18)
+            .padding(.bottom, 22)
+
+            VStack(spacing: 8) {
+                Text("你的专属扫描与\n制码工作台已就绪")
+                    .font(.system(size: 28, weight: .light, design: .serif))
+                    .tracking(1.1)
+                    .foregroundStyle(MonochromePalette.primaryText(colorScheme))
+                    .multilineTextAlignment(.center)
+                    .opacity(lineStage >= 2 ? 1 : 0)
+                    .offset(y: lineStage >= 2 ? 0 : 10)
+            }
+            .padding(.horizontal, 28)
+            .padding(.bottom, 18)
+
+            VStack(spacing: 9) {
+                ForEach(Array(checks.enumerated()), id: \.offset) { idx, text in
+                    let done = readyCheckCount > idx
+                    HStack(spacing: 12) {
+                        ZStack {
+                            Circle()
+                                .fill(done ? MonochromePalette.invertedBg(colorScheme) : MonochromePalette.surface(colorScheme))
+                                .frame(width: 22, height: 22)
+                            if done {
+                                Image(systemName: "checkmark")
+                                    .font(.system(size: 10.5, weight: .bold))
+                                    .foregroundStyle(MonochromePalette.invertedFg(colorScheme))
+                            } else {
+                                ProgressView()
+                                    .scaleEffect(0.65)
+                                    .tint(MonochromePalette.secondaryText(colorScheme))
+                            }
+                        }
+                        Text(text)
+                            .font(.system(size: 13.5, weight: done ? .semibold : .regular))
+                            .foregroundStyle(done ? MonochromePalette.primaryText(colorScheme) : MonochromePalette.secondaryText(colorScheme))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.85)
+                        Spacer(minLength: 0)
+                    }
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 11)
+                    .background(MonochromePalette.surface(colorScheme, active: done), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            .strokeBorder(MonochromePalette.stroke(colorScheme), lineWidth: 0.7)
+                    )
+                    .animation(.spring(response: 0.34, dampingFraction: 0.8), value: done)
+                }
+            }
+            .padding(.horizontal, 20)
+
+            Spacer(minLength: 14)
+
+            MonochromeShimmerButton(title: "继续", showChevron: true, action: onNext)
+                .padding(.horizontal, 24)
+                .padding(.bottom, 20)
+
+            OnboardingProgressDots(activeIndex: 2, totalCount: 3)
+                .padding(.bottom, 18)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(MonochromePalette.canvas(colorScheme).ignoresSafeArea())
+        .onAppear {
+            if reduceMotion {
+                lineStage = 2
+                readyCheckCount = checks.count
+                return
+            }
+            withAnimation(.easeOut(duration: 0.4)) { lineStage = 1 }
+            withAnimation(.easeOut(duration: 0.4).delay(0.14)) { lineStage = 2 }
+            Task { @MainActor in
+                for step in 1...checks.count {
+                    try? await Task.sleep(for: .milliseconds(step == 1 ? 260 : 380))
+                    withAnimation(.spring(response: 0.32, dampingFraction: 0.78)) { readyCheckCount = step }
+                    UIImpactFeedbackGenerator(style: .soft).impactOccurred()
+                }
+            }
+        }
+    }
+}
+
+
+// MARK: - 第 5 步：黑白风真实权限就绪页（相机 + 相册）
+
+private struct MonochromePermissionsView: View {
+    let onStart: () -> Void
+
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var cameraEnabled = false
+    @State private var photosEnabled = false
+    @State private var appeared = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            // 顶部简洁导航标题栏
+            HStack(alignment: .center) {
+                Text("权限设置")
+                    .font(.system(size: 17, weight: .semibold, design: .rounded))
+                    .foregroundStyle(MonochromePalette.primaryText(colorScheme))
+
+                Spacer()
+
+                Text("最后一步")
+                    .font(.system(size: 11.5, weight: .semibold, design: .rounded))
+                    .foregroundStyle(MonochromePalette.secondaryText(colorScheme))
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 4)
+                    .background(MonochromePalette.surface(colorScheme), in: Capsule())
+                    .overlay(
+                        Capsule().strokeBorder(MonochromePalette.stroke(colorScheme), lineWidth: 0.6)
+                    )
+            }
+            .padding(.top, 10)
+            .padding(.bottom, 14)
+
+            // 更大的顶图卡片，紧贴导航栏下方
+            ZStack(alignment: .bottomLeading) {
+                if UIImage(named: "TemplateCardLouvers") != nil {
+                    Image("TemplateCardLouvers")
+                        .resizable()
+                        .scaledToFill()
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 204)
+                        .clipped()
+                } else {
+                    LinearGradient(
+                        colors: colorScheme == .dark
+                            ? [Color(white: 0.16), Color(white: 0.06)]
+                            : [Color(white: 0.88), Color(white: 0.78)],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 204)
+                }
+
+                LinearGradient(
+                    colors: [.clear, Color.black.opacity(0.68)],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
 
                 HStack(spacing: 8) {
                     Image(systemName: "checkmark.shield.fill")
-                        .foregroundStyle(Self.mint)
-                    Text(L10n.Onboarding.scanBadge)
-                        .foregroundStyle(.white)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
+                        .font(.system(size: 13, weight: .bold))
+                        .foregroundStyle(MonochromePalette.invertedFg(colorScheme))
+                    Text("LOCAL ENGINE · OFFLINE")
+                        .font(.system(size: 10.5, weight: .bold, design: .rounded))
+                        .tracking(1.6)
+                        .foregroundStyle(MonochromePalette.invertedFg(colorScheme))
                 }
-                .font(.system(size: 15, weight: .semibold))
-                .opacity(verdict ? 1 : 0)
-                .offset(y: verdict || reduceMotion ? 0 : 10)
-                .padding(.bottom, 26)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 6)
+                .background(MonochromePalette.invertedBg(colorScheme).opacity(0.92), in: Capsule())
+                .padding(14)
             }
-        }
-        .frame(width: 270, height: 320)
-        .task {
-            if code == nil { code = Self.makeCode() }
-        }
-        .onAppear(perform: play)
-        .onChange(of: isCurrent) { _, current in
-            if current { play() }
-        }
-        .sensoryFeedback(.success, trigger: locked) { _, new in new }
-    }
+            .frame(height: 204)
+            .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 26, style: .continuous).strokeBorder(MonochromePalette.stroke(colorScheme), lineWidth: 0.8))
+            .padding(.bottom, 22)
 
-    private func play() {
-        guard isCurrent, !played else { return }
-        played = true
-        guard !reduceMotion else {
-            locked = true
-            verdict = true
-            return
-        }
-        withAnimation(.spring(response: 0.5, dampingFraction: 0.78).delay(0.45)) { locked = true }
-        withAnimation(Theme.Motion.smooth.delay(0.95)) { verdict = true }
-    }
-
-    private static func makeCode() -> UIImage? {
-        guard let preset = QRStylePreset.all.first(where: { $0.id == "ink" }) else { return nil }
-        return try? BarcodeImageGenerator.render(
-            value: "Leitor QR",
-            kind: .qr,
-            style: preset.applying(to: QRCodeStyle())
-        )
-    }
-}
-
-/// 四个圆角框角（和扫码页取景框同一种语言）。
-private struct OnboardingFinderCorners: Shape {
-    func path(in rect: CGRect) -> Path {
-        let length = min(rect.width, rect.height) * 0.22
-        let radius: CGFloat = 16
-        var path = Path()
-
-        path.move(to: CGPoint(x: rect.minX, y: rect.minY + length))
-        path.addLine(to: CGPoint(x: rect.minX, y: rect.minY + radius))
-        path.addQuadCurve(to: CGPoint(x: rect.minX + radius, y: rect.minY), control: CGPoint(x: rect.minX, y: rect.minY))
-        path.addLine(to: CGPoint(x: rect.minX + length, y: rect.minY))
-
-        path.move(to: CGPoint(x: rect.maxX - length, y: rect.minY))
-        path.addLine(to: CGPoint(x: rect.maxX - radius, y: rect.minY))
-        path.addQuadCurve(to: CGPoint(x: rect.maxX, y: rect.minY + radius), control: CGPoint(x: rect.maxX, y: rect.minY))
-        path.addLine(to: CGPoint(x: rect.maxX, y: rect.minY + length))
-
-        path.move(to: CGPoint(x: rect.maxX, y: rect.maxY - length))
-        path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY - radius))
-        path.addQuadCurve(to: CGPoint(x: rect.maxX - radius, y: rect.maxY), control: CGPoint(x: rect.maxX, y: rect.maxY))
-        path.addLine(to: CGPoint(x: rect.maxX - length, y: rect.maxY))
-
-        path.move(to: CGPoint(x: rect.minX + length, y: rect.maxY))
-        path.addLine(to: CGPoint(x: rect.minX + radius, y: rect.maxY))
-        path.addQuadCurve(to: CGPoint(x: rect.minX, y: rect.maxY - radius), control: CGPoint(x: rect.minX, y: rect.maxY))
-        path.addLine(to: CGPoint(x: rect.minX, y: rect.maxY - length))
-
-        return path
-    }
-}
-
-// MARK: 第 2 页插画：换样式
-
-/// 一张带 Wi-Fi 品牌图标的码，依次换成「墨韵 → 珊瑚 → 宝石蓝」三种精选样式（每次从中心圆形揭开），
-/// 下面三个色点的选中环跟着滑过去。只播一遍，停在宝石蓝。
-private struct OnboardingCreateArt: View {
-    let isCurrent: Bool
-
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Namespace private var ringNamespace
-    @State private var images: [String: UIImage] = [:]
-    @State private var step = 0
-    @State private var played = false
-
-    private static let sequence = ["ink", "coral", "sapphire"]
-
-    private var presets: [QRStylePreset] {
-        Self.sequence.compactMap { id in QRStylePreset.all.first { $0.id == id } }
-    }
-
-    var body: some View {
-        VStack(spacing: 20) {
-            ZStack {
-                RoundedRectangle(cornerRadius: 30, style: .continuous)
-                    .fill(Theme.Palette.surface)
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 30, style: .continuous)
-                            .strokeBorder(Theme.Palette.border, lineWidth: 1)
-                    )
-
-                if presets.indices.contains(step), let image = images[presets[step].id] {
-                    Image(uiImage: image)
-                        .interpolation(.none)
-                        .resizable()
-                        .scaledToFit()
-                        .frame(width: 176, height: 176)
-                        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                        .id(presets[step].id)
-                        .transition(reduceMotion ? .opacity : .onboardingReveal)
-                }
+            VStack(alignment: .leading, spacing: 6) {
+                Text("开启你的扫码工具")
+                    .font(.system(size: 28, weight: .bold, design: .rounded))
+                    .foregroundStyle(MonochromePalette.primaryText(colorScheme))
+                Text(L10n.Onboarding.privacyBody)
+                    .font(.system(size: 14.5))
+                    .foregroundStyle(MonochromePalette.secondaryText(colorScheme))
+                    .lineSpacing(3)
             }
-            .frame(width: 220, height: 220)
+            .padding(.bottom, 20)
 
-            HStack(spacing: 14) {
-                ForEach(Array(presets.enumerated()), id: \.element.id) { index, preset in
-                    Circle()
-                        .fill(Color(hex: preset.eyeHex ?? preset.foregroundHex))
-                        .frame(width: 24, height: 24)
-                        .padding(5)
-                        .overlay {
-                            if index == step {
-                                Circle()
-                                    .strokeBorder(Theme.Palette.primary, lineWidth: 2.5)
-                                    .matchedGeometryEffect(id: "onboarding.ring", in: ringNamespace)
+            VStack(spacing: 14) {
+                permissionCard(
+                    icon: "camera.viewfinder",
+                    title: "相机扫描",
+                    subtitle: "实时识别二维码与一维条形码，全程本地离线处理。",
+                    isOn: Binding(
+                        get: { cameraEnabled },
+                        set: { enable in
+                            if enable {
+                                requestCameraAccess()
+                            } else {
+                                cameraEnabled = false
                             }
                         }
-                }
+                    ),
+                    index: 0
+                )
+
+                permissionCard(
+                    icon: "photo.badge.plus",
+                    title: "保存到相册",
+                    subtitle: "将生成的二维码与条码高清图片直接保存到系统相册。",
+                    isOn: Binding(
+                        get: { photosEnabled },
+                        set: { enable in
+                            if enable {
+                                requestPhotosAccess()
+                            } else {
+                                photosEnabled = false
+                            }
+                        }
+                    ),
+                    index: 1
+                )
             }
 
-            Text(presets.indices.contains(step) ? presets[step].name : "")
-                .font(.footnote.weight(.semibold))
-                .foregroundStyle(Theme.Palette.textSecondary)
-                .contentTransition(.opacity)
+            Spacer(minLength: 16)
+
+            MonochromeShimmerButton(title: L10n.Onboarding.start, showChevron: false, action: onStart)
+                .padding(.bottom, 24)
         }
-        .frame(width: 280, height: 320)
-        .task { renderIfNeeded() }
-        .onAppear(perform: play)
-        .onChange(of: isCurrent) { _, current in
-            if current { play() }
+        .padding(.horizontal, 20)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(MonochromePalette.canvas(colorScheme).ignoresSafeArea())
+        .onAppear {
+            cameraEnabled = AVCaptureDevice.authorizationStatus(for: .video) == .authorized
+            let photoStatus = PHPhotoLibrary.authorizationStatus(for: .addOnly)
+            photosEnabled = (photoStatus == .authorized || photoStatus == .limited)
+            withAnimation(.easeOut(duration: 0.55)) { appeared = true }
         }
-        .sensoryFeedback(.selection, trigger: step)
     }
 
-    private func play() {
-        guard isCurrent, !played else { return }
-        played = true
-        guard !reduceMotion else {
-            step = Self.sequence.count - 1
-            return
-        }
-        // 每一步是单独的状态变化，所以用 sleep 排队；withAnimation 的 delay 只推迟动画、不推迟赋值。
-        Task { @MainActor in
-            for index in 1..<Self.sequence.count {
-                try? await Task.sleep(nanoseconds: index == 1 ? 650_000_000 : 950_000_000)
-                withAnimation(.timingCurve(0.22, 1, 0.36, 1, duration: 0.6)) { step = index }
+    private func permissionCard(
+        icon: String,
+        title: String,
+        subtitle: String,
+        isOn: Binding<Bool>,
+        index: Int
+    ) -> some View {
+        HStack(spacing: 14) {
+            ZStack {
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .fill(MonochromePalette.primaryText(colorScheme).opacity(0.08))
+                    .frame(width: 42, height: 42)
+                Image(systemName: icon)
+                    .font(.system(size: 20, weight: .semibold))
+                    .foregroundStyle(MonochromePalette.primaryText(colorScheme))
             }
-        }
-    }
 
-    private func renderIfNeeded() {
-        guard images.isEmpty else { return }
-        var base = QRCodeStyle()
-        base.logoSource = .brand
-        base.logoTileHex = CreateType.wifi.brandHex
-        let logo = BrandMarkRenderer.logo(for: .wifi, side: 84, color: .black)
-        var result: [String: UIImage] = [:]
-        for preset in presets {
-            if let image = try? BarcodeImageGenerator.render(
-                value: "WIFI:T:WPA;S:Leitor QR;P:leitorqr-2026;;",
-                kind: .qr,
-                style: preset.applying(to: base),
-                logo: logo
-            ) {
-                result[preset.id] = image
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title)
+                    .font(.system(size: 16.5, weight: .semibold))
+                    .foregroundStyle(MonochromePalette.primaryText(colorScheme))
+                Text(subtitle)
+                    .font(.system(size: 13.5))
+                    .foregroundStyle(MonochromePalette.secondaryText(colorScheme))
+                    .lineSpacing(2)
+                    .lineLimit(2)
             }
+
+            Spacer(minLength: 8)
+
+            Toggle("", isOn: isOn)
+                .labelsHidden()
+                .tint(colorScheme == .dark ? Color.white.opacity(0.82) : Color.black)
         }
-        images = result
-    }
-}
-
-private struct OnboardingRevealModifier: ViewModifier, Animatable {
-    var progress: CGFloat
-
-    var animatableData: CGFloat {
-        get { progress }
-        set { progress = newValue }
-    }
-
-    func body(content: Content) -> some View {
-        content.mask {
-            GeometryReader { proxy in
-                let diameter = hypot(proxy.size.width, proxy.size.height) * progress
-                Circle()
-                    .frame(width: diameter, height: diameter)
-                    .position(x: proxy.size.width / 2, y: proxy.size.height / 2)
-            }
-        }
-    }
-}
-
-private extension AnyTransition {
-    /// 新码从中心圆形揭开；旧码稍晚淡出，衔接不断。
-    static var onboardingReveal: AnyTransition {
-        .asymmetric(
-            insertion: .modifier(
-                active: OnboardingRevealModifier(progress: 0.001),
-                identity: OnboardingRevealModifier(progress: 1)
-            ),
-            removal: .opacity.animation(.easeOut(duration: 0.3).delay(0.3))
+        .padding(.horizontal, 18)
+        .padding(.vertical, 20)
+        .background(
+            RoundedRectangle(cornerRadius: 22, style: .continuous)
+                .fill(MonochromePalette.surface(colorScheme, active: colorScheme == .light))
         )
-    }
-}
-
-// MARK: 第 3 页插画：隐私
-
-/// 品牌蓝方块 + 白色盾牌，下面一张卡片三行承诺依次滑入。
-private struct OnboardingPrivacyArt: View {
-    let isCurrent: Bool
-
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var shown = false
-
-    private var rows: [(symbol: String, title: String)] {
-        [
-            ("person.crop.circle.badge.xmark", L10n.Onboarding.privacyNoAccount),
-            ("eye.slash.fill", L10n.Onboarding.privacyNoTracking),
-            ("iphone", L10n.Onboarding.privacyLocal)
-        ]
+        .overlay(
+            RoundedRectangle(cornerRadius: 22, style: .continuous)
+                .strokeBorder(MonochromePalette.stroke(colorScheme), lineWidth: 0.75)
+        )
+        .opacity(appeared ? 1 : 0)
+        .offset(y: appeared ? 0 : 18)
+        .animation(reduceMotion ? nil : .spring(duration: 0.5, bounce: 0.15).delay(Double(index) * 0.08), value: appeared)
     }
 
-    var body: some View {
-        VStack(spacing: 26) {
-            RoundedRectangle(cornerRadius: 30, style: .continuous)
-                .fill(Theme.Palette.primaryFill)
-                .frame(width: 112, height: 112)
-                .overlay {
-                    Image(systemName: "lock.shield.fill")
-                        .font(.system(size: 50, weight: .semibold))
-                        .foregroundStyle(.white)
-                }
-                .scaleEffect(shown || reduceMotion ? 1 : 0.8)
-                .opacity(shown ? 1 : 0)
+    private func requestCameraAccess() {
+        let status = AVCaptureDevice.authorizationStatus(for: .video)
+        switch status {
+        case .notDetermined:
+            Task {
+                let granted = await AVCaptureDevice.requestAccess(for: .video)
+                await MainActor.run { cameraEnabled = granted }
+            }
+        case .authorized:
+            cameraEnabled = true
+        case .denied, .restricted:
+            cameraEnabled = false
+            if let url = URL(string: UIApplication.openSettingsURLString) {
+                UIApplication.shared.open(url)
+            }
+        @unknown default:
+            cameraEnabled = false
+        }
+    }
 
-            VStack(alignment: .leading, spacing: 14) {
-                ForEach(Array(rows.enumerated()), id: \.offset) { index, row in
-                    HStack(spacing: 12) {
-                        Image(systemName: row.symbol)
-                            .font(.system(size: 16, weight: .semibold))
-                            .foregroundStyle(Theme.Palette.primary)
-                            .frame(width: 24)
-                        Text(row.title)
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(Theme.Palette.textPrimary)
-                            // 长语言（pt "Sem rastreamento nem análise de uso"）在 1 行里会被截成
-                            // "Sem rastreamento nem an…"，卡片里那条文案本身就是卖点，不能截。
-                            .lineLimit(2)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .multilineTextAlignment(.leading)
-                        Spacer(minLength: 0)
-                        Image(systemName: "checkmark")
-                            .font(.system(size: 13, weight: .bold))
-                            .foregroundStyle(Theme.Palette.successText)
-                    }
-                    .opacity(shown ? 1 : 0)
-                    .offset(x: shown || reduceMotion ? 0 : 16)
-                    .animation(
-                        Theme.Motion.resolve(Theme.Motion.smooth, reduceMotion: reduceMotion)
-                            .delay(0.25 + Double(index) * 0.12),
-                        value: shown
-                    )
+    private func requestPhotosAccess() {
+        let status = PHPhotoLibrary.authorizationStatus(for: .addOnly)
+        switch status {
+        case .notDetermined:
+            Task {
+                let granted = await PHPhotoLibrary.requestAuthorization(for: .addOnly)
+                await MainActor.run {
+                    photosEnabled = (granted == .authorized || granted == .limited)
                 }
             }
-            .padding(18)
-            .frame(width: 280)
-            .background(Theme.Palette.surface, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 22, style: .continuous)
-                    .strokeBorder(Theme.Palette.border, lineWidth: 1)
-            )
-        }
-        .frame(width: 300, height: 320)
-        .onAppear(perform: play)
-        .onChange(of: isCurrent) { _, current in
-            if current { play() }
-        }
-    }
-
-    private func play() {
-        guard isCurrent, !shown else { return }
-        withAnimation(reduceMotion ? Theme.Motion.fade : .spring(response: 0.5, dampingFraction: 0.75)) {
-            shown = true
-        }
-    }
-}
-
-// MARK: 页码 / 按钮
-
-/// 当前页是一段拉长的品牌蓝胶囊，其余是小圆点。
-private struct OnboardingDots: View {
-    let count: Int
-    let current: Int
-
-    var body: some View {
-        HStack(spacing: 6) {
-            ForEach(0..<count, id: \.self) { index in
-                Capsule(style: .continuous)
-                    .fill(index == current ? Theme.Palette.primary : Theme.Palette.border)
-                    .frame(width: index == current ? 22 : 7, height: 7)
+        case .authorized, .limited:
+            photosEnabled = true
+        case .denied, .restricted:
+            photosEnabled = false
+            if let url = URL(string: UIApplication.openSettingsURLString) {
+                UIApplication.shared.open(url)
             }
+        @unknown default:
+            photosEnabled = false
         }
-        .animation(Theme.Motion.snappy, value: current)
-        .accessibilityHidden(true)
     }
 }
 
-private struct OnboardingPrimaryButtonStyle: ViewModifier {
-    func body(content: Content) -> some View {
-        if #available(iOS 26.0, *) {
-            content
-                .buttonStyle(.glassProminent)
-                .buttonBorderShape(.capsule)
-                .controlSize(.large)
-                .tint(Theme.Palette.primaryFill)
-                .foregroundStyle(.white)
+// MARK: - 共享黑白风组件（进度指示器 / 胶囊主按钮 / 流光按钮 / 取景角标）
+
+/// 使用 ImageIO + UIImageView 原生播放 Assets.xcassets 中的 GIF Dataset（零 WebView 开销）。
+private struct AnimatedGIFView: UIViewRepresentable {
+    let assetName: String
+    var paused: Bool = false
+
+    func makeUIView(context: Context) -> UIImageView {
+        let imageView = UIImageView()
+        imageView.contentMode = .scaleAspectFill
+        imageView.clipsToBounds = true
+        imageView.backgroundColor = .clear
+        imageView.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        imageView.setContentHuggingPriority(.defaultLow, for: .vertical)
+        imageView.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        imageView.setContentCompressionResistancePriority(.defaultLow, for: .vertical)
+        if let animated = Self.loadAnimatedImage(named: assetName, paused: paused) {
+            imageView.image = animated
+        }
+        return imageView
+    }
+
+    func updateUIView(_ uiView: UIImageView, context: Context) {
+        if paused {
+            uiView.stopAnimating()
         } else {
-            content.buttonStyle(PrimaryButtonStyle())
+            uiView.startAnimating()
+        }
+    }
+
+    private static func loadAnimatedImage(named name: String, paused: Bool) -> UIImage? {
+        guard let data = NSDataAsset(name: name)?.data,
+              let source = CGImageSourceCreateWithData(data as CFData, nil) else {
+            return nil
+        }
+        let count = CGImageSourceGetCount(source)
+        guard count > 0 else { return nil }
+        if paused || count == 1 {
+            return CGImageSourceCreateImageAtIndex(source, 0, nil).map(UIImage.init(cgImage:))
+        }
+        var images: [UIImage] = []
+        images.reserveCapacity(count)
+        var duration: TimeInterval = 0
+        for i in 0..<count {
+            guard let cgImage = CGImageSourceCreateImageAtIndex(source, i, nil) else { continue }
+            images.append(UIImage(cgImage: cgImage))
+            if let props = CGImageSourceCopyPropertiesAtIndex(source, i, nil) as? [String: Any],
+               let gifProps = props[kCGImagePropertyGIFDictionary as String] as? [String: Any] {
+                let delay = (gifProps[kCGImagePropertyGIFUnclampedDelayTime as String] as? Double)
+                    ?? (gifProps[kCGImagePropertyGIFDelayTime as String] as? Double)
+                    ?? 0.065
+                duration += max(delay, 0.02)
+            } else {
+                duration += 0.065
+            }
+        }
+        guard !images.isEmpty else { return nil }
+        return UIImage.animatedImage(with: images, duration: duration)
+    }
+}
+
+private struct OnboardingFinderCorners: Shape {
+    func path(in rect: CGRect) -> Path {
+        let len: CGFloat = min(rect.width, rect.height) * 0.22
+        let r: CGFloat = 14
+        var p = Path()
+
+        // Top-left
+        p.move(to: CGPoint(x: rect.minX, y: rect.minY + len))
+        p.addLine(to: CGPoint(x: rect.minX, y: rect.minY + r))
+        p.addQuadCurve(to: CGPoint(x: rect.minX + r, y: rect.minY), control: CGPoint(x: rect.minX, y: rect.minY))
+        p.addLine(to: CGPoint(x: rect.minX + len, y: rect.minY))
+
+        // Top-right
+        p.move(to: CGPoint(x: rect.maxX - len, y: rect.minY))
+        p.addLine(to: CGPoint(x: rect.maxX - r, y: rect.minY))
+        p.addQuadCurve(to: CGPoint(x: rect.maxX, y: rect.minY + r), control: CGPoint(x: rect.maxX, y: rect.minY))
+        p.addLine(to: CGPoint(x: rect.maxX, y: rect.minY + len))
+
+        // Bottom-right
+        p.move(to: CGPoint(x: rect.maxX, y: rect.maxY - len))
+        p.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY - r))
+        p.addQuadCurve(to: CGPoint(x: rect.maxX - r, y: rect.maxY), control: CGPoint(x: rect.maxX, y: rect.maxY))
+        p.addLine(to: CGPoint(x: rect.maxX - len, y: rect.maxY))
+
+        // Bottom-left
+        p.move(to: CGPoint(x: rect.minX + len, y: rect.maxY))
+        p.addLine(to: CGPoint(x: rect.minX + r, y: rect.maxY))
+        p.addQuadCurve(to: CGPoint(x: rect.minX, y: rect.maxY - r), control: CGPoint(x: rect.minX, y: rect.maxY))
+        p.addLine(to: CGPoint(x: rect.minX, y: rect.maxY - len))
+
+        return p
+    }
+}
+
+struct OnboardingProgressDots: View {
+    let activeIndex: Int
+    let totalCount: Int
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        HStack(spacing: 10) {
+            ForEach(0..<totalCount, id: \.self) { index in
+                Capsule()
+                    .fill(
+                        index == activeIndex
+                            ? MonochromePalette.primaryText(colorScheme)
+                            : MonochromePalette.primaryText(colorScheme).opacity(0.24)
+                    )
+                    .frame(width: index == activeIndex ? 26 : 6, height: 4)
+                    .animation(.spring(duration: 0.35, bounce: 0.2), value: activeIndex)
+            }
+        }
+    }
+}
+
+struct MonochromePillButton: View {
+    let title: String
+    let action: () -> Void
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 8) {
+                Text(title).font(.system(size: 16, weight: .bold)).tracking(0.6)
+                Image(systemName: "arrow.right").font(.footnote.weight(.bold))
+            }
+            .foregroundStyle(MonochromePalette.ctaForeground(colorScheme))
+            .frame(maxWidth: .infinity)
+            .frame(height: 54)
+            .background(MonochromePalette.ctaBackground(colorScheme), in: Capsule())
+            .shadow(color: Color.black.opacity(colorScheme == .dark ? 0.36 : 0.16), radius: 18, y: 8)
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+struct MonochromeShimmerButton: View {
+    let title: String
+    var showChevron: Bool = false
+    var isProcessing: Bool = false
+    let action: () -> Void
+
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var shimmerPhase: CGFloat = -1.2
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 8) {
+                Spacer(minLength: 0)
+                if isProcessing {
+                    ProgressView().tint(MonochromePalette.ctaForeground(colorScheme))
+                }
+                Text(title)
+                    .font(.system(size: 16, weight: .bold))
+                    .tracking(0.5)
+                    .foregroundStyle(MonochromePalette.ctaForeground(colorScheme))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                    .contentTransition(.numericText())
+                if showChevron && !isProcessing {
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 13, weight: .bold))
+                        .foregroundStyle(MonochromePalette.ctaForeground(colorScheme))
+                }
+                Spacer(minLength: 0)
+            }
+            .frame(maxWidth: .infinity)
+            .frame(height: 54)
+            .background(MonochromePalette.ctaBackground(colorScheme))
+            .overlay {
+                if !reduceMotion {
+                    GeometryReader { geo in
+                        LinearGradient(
+                            colors: [
+                                .clear,
+                                (colorScheme == .dark ? Color.black : Color.white).opacity(0.24),
+                                .clear
+                            ],
+                            startPoint: .leading,
+                            endPoint: .trailing
+                        )
+                        .frame(width: geo.size.width * 0.42)
+                        .offset(x: shimmerPhase * geo.size.width)
+                    }
+                    .allowsHitTesting(false)
+                }
+            }
+            .clipShape(Capsule())
+            .shadow(color: Color.black.opacity(colorScheme == .dark ? 0.36 : 0.16), radius: 18, y: 8)
+        }
+        .buttonStyle(.plain)
+        .onAppear {
+            guard !reduceMotion else { return }
+            withAnimation(.easeInOut(duration: 2.8).repeatForever(autoreverses: false)) {
+                shimmerPhase = 1.6
+            }
         }
     }
 }

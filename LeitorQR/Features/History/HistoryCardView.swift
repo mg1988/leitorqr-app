@@ -25,7 +25,7 @@ struct HistoryCardView: View {
                 ZStack {
                     Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
                         .font(.system(size: 24))
-                        .foregroundStyle(isSelected ? Theme.Palette.primary : Theme.Palette.textSecondary.opacity(0.5))
+                        .foregroundStyle(isSelected ? Theme.Palette.textPrimary : Theme.Palette.textSecondary.opacity(0.45))
                         .contentTransition(.symbolEffect(.replace))
                 }
                 .frame(width: 56, height: 56)
@@ -120,7 +120,7 @@ struct HistoryCardView: View {
         .overlay(
             RoundedRectangle(cornerRadius: 18, style: .continuous)
                 .strokeBorder(
-                    isSelected ? Theme.Palette.primary.opacity(0.8)
+                    isSelected ? Theme.Palette.textPrimary.opacity(0.85)
                                : Theme.Palette.border.opacity(colorScheme == .dark ? 0.6 : 0.7),
                     lineWidth: isSelected ? 1.6 : 0.8
                 )

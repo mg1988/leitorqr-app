@@ -39,15 +39,16 @@ struct FloatingSegmentedTabBar: View {
     @Environment(\.colorScheme) private var colorScheme
     @Namespace private var pillNamespace
 
-    private let tabs: [RootTabView.Tab] = [.create, .history, .settings]
+    private let tabs: [RootTabView.Tab] = [.scan, .create, .history, .settings]
     private let barHeight: CGFloat = 54
 
     var body: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 18) {
             segmentedPill
+                .frame(maxWidth: 248)
             scanButton
         }
-        .padding(.horizontal, 24)
+        .padding(.horizontal, 36)
         .padding(.top, 4)
         .padding(.bottom, 4)
         .background {
@@ -203,6 +204,9 @@ struct FloatingSegmentedTabBar: View {
             TabScanMark(isSelected: isSelected)
         case .create:
             TabCreateMark(isSelected: isSelected)
+        case .authenticator:
+            Image(systemName: isSelected ? "lock.shield.fill" : "lock.shield")
+                .font(.system(size: 16, weight: .semibold))
         case .history:
             TabHistoryMark(isSelected: isSelected)
         case .settings:
