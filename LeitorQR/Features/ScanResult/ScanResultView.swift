@@ -20,21 +20,15 @@ struct ScanResultView: View {
         colorScheme == .dark ? Color(hex: 0x070709) : Color(hex: 0xF5F5F7)
     }
 
+    /// push 推出的单条结果页：系统自带返回按钮，只隐藏底栏。
+    private var pushedResultBody: some View {
+        resultBody
+            .toolbar(.hidden, for: .tabBar)
+    }
+
     var body: some View {
         if isPushed {
-            resultBody
-                .navigationBarBackButtonHidden(true)
-                .toolbar(.hidden, for: .tabBar)
-                .toolbar {
-                    ToolbarItem(placement: .topBarLeading) {
-                        Button { dismiss() } label: {
-                            Image(systemName: "chevron.left")
-                                .font(.system(size: 16, weight: .semibold))
-                        }
-                        .tint(colorScheme == .dark ? .white : Color(hex: 0x0D0D0F))
-                        .accessibilityLabel(L10n.Common.back)
-                    }
-                }
+            pushedResultBody
         } else {
             NavigationStack {
                 resultBody
@@ -78,19 +72,7 @@ struct ScanResultListView: View {
 
     var body: some View {
         if isPushed {
-            listContent
-                .navigationBarBackButtonHidden(true)
-                .toolbar(.hidden, for: .tabBar)
-                .toolbar {
-                    ToolbarItem(placement: .topBarLeading) {
-                        Button { dismiss() } label: {
-                            Image(systemName: "chevron.left")
-                                .font(.system(size: 16, weight: .semibold))
-                        }
-                        .tint(colorScheme == .dark ? .white : Color(hex: 0x0D0D0F))
-                        .accessibilityLabel(L10n.Common.back)
-                    }
-                }
+            pushedListBody
         } else {
             NavigationStack {
                 listContent
@@ -104,6 +86,12 @@ struct ScanResultListView: View {
             .presentationDetents([.large])
             .presentationBackground(canvasBackground)
         }
+    }
+
+    /// push 推出的多码列表页：系统自带返回按钮，只隐藏底栏。
+    private var pushedListBody: some View {
+        listContent
+            .toolbar(.hidden, for: .tabBar)
     }
 
     private var listContent: some View {
