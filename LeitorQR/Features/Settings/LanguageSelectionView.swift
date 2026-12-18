@@ -53,8 +53,9 @@ struct LanguageSelectionView: View {
                                 Text(item.nativeName)
                                     .font(Theme.Typography.body)
                                     .foregroundStyle(Theme.Palette.textPrimary)
-                                if !item.detail.isEmpty {
-                                    Text(item.detail)
+                                let sub = subtitle(for: item)
+                                if !sub.isEmpty {
+                                    Text(sub)
                                         .font(Theme.Typography.caption)
                                         .foregroundStyle(Theme.Palette.textSecondary)
                                 }
@@ -94,6 +95,21 @@ struct LanguageSelectionView: View {
         .autocorrectionDisabled()
         .textInputAutocapitalization(.never)
     }
+
+    /// 副标题：用当前 App 语言显示该语言的名称（例如选中文时，Português 下方显示「葡萄牙语（巴西）」），
+    /// 避免看不懂其他语言；主标题仍保留各自母语，防止误切后找不到切回入口。
+    private func subtitle(for item: AppLanguage) -> String {
+        if item == .system {
+            return item.detail
+        }
+        if item == language.effective {
+            return item.detail
+        }
+        if let localized = item.localizedName(in: language.locale), !localized.isEmpty {
+            return localized
+        }
+        return item.detail
+    }
 }
 
 // MARK: - 搜索词归一化
@@ -108,9 +124,16 @@ private extension String {
 }
 
 private extension AppLanguage {
-    /// 一条语言在搜索里能命中的全部文字：自称 + 地区 + 英文名与语言代码。
+    /// 用指定 Locale 返回该语言的本地化名称（例如在中文下返回「英语（美国）」）。
+    func localizedName(in locale: Locale) -> String? {
+        guard let id = localeIdentifier else { return nil }
+        return locale.localizedString(forIdentifier: id)
+    }
+
+    /// 一条语言在搜索里能命中的全部文字：自称 + 当前语言译名 + 地区 + 英文名与语言代码。
     var searchHaystack: String {
-        "\(nativeName) \(detail) \(searchKeywords)".trimmedForSearch
+        let localized = localizedName(in: LanguageManager.shared.locale) ?? ""
+        return "\(nativeName) \(localized) \(detail) \(searchKeywords)".trimmedForSearch
     }
 }
 
