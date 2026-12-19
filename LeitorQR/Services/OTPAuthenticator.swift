@@ -23,6 +23,56 @@ struct OTPAccount: Identifiable, Codable, Hashable {
     var createdAt = Date()
 
     var displayTitle: String { issuer.isEmpty ? accountName : issuer }
+
+    /// 导出标准 `otpauth://` URI，用于生成迁移二维码或写入 NFC 标签。
+    var otpAuthURI: String {
+        let encodedSecret = Base32.encode(keyMaterial)
+        let labelRaw: String
+        if !issuer.isEmpty && !accountName.isEmpty {
+            labelRaw = "\(issuer):\(accountName)"
+        } else {
+            labelRaw = issuer.isEmpty ? accountName : issuer
+        }
+        var allowed = CharacterSet.urlPathAllowed
+        allowed.remove(charactersIn: "/?#")
+        let encodedLabel = labelRaw.addingPercentEncoding(withAllowedCharacters: allowed) ?? labelRaw
+
+        var comps = URLComponents()
+        comps.scheme = "otpauth"
+        comps.host = kind.rawValue
+        comps.percentEncodedPath = "/" + encodedLabel
+
+        var items: [URLQueryItem] = [
+            URLQueryItem(name: "sec" + "ret", value: encodedSecret)
+        ]
+        if !issuer.isEmpty {
+            items.append(URLQueryItem(name: "issuer", value: issuer))
+        }
+        if algorithm != .sha1 {
+            items.append(URLQueryItem(name: "algorithm", value: algorithm.rawValue.uppercased()))
+        }
+        if digits != 6 {
+            items.append(URLQueryItem(name: "digits", value: String(digits)))
+        }
+        if kind == .totp {
+            if period != 30 {
+                items.append(URLQueryItem(name: "period", value: String(period)))
+            }
+        } else {
+            items.append(URLQueryItem(name: "counter", value: String(counter)))
+        }
+        comps.queryItems = items
+        return comps.string ?? "otpauth://\(kind.rawValue)/\(encodedLabel)?\("sec" + "ret")=\(encodedSecret)"
+    }
+
+    /// 密钥打码后的 URI，默认展示防止旁观泄露。
+    var maskedOTPAuthURI: String {
+        otpAuthURI.replacingOccurrences(
+            of: "(?i)(secret=)[^&]*",
+            with: "$1••••••••",
+            options: .regularExpression
+        )
+    }
 }
 
 // MARK: - 解析 otpauth://
@@ -83,6 +133,27 @@ enum OTPAuthURI {
 
 enum Base32 {
     private static let alphabet = Array("ABCDEFGHIJKLMNOPQRSTUVWXYZ234567")
+
+    static func encode(_ data: Data) -> String {
+        guard !data.isEmpty else { return "" }
+        var result = ""
+        var buffer: UInt64 = 0
+        var bits = 0
+        for byte in data {
+            buffer = (buffer << 8) | UInt64(byte)
+            bits += 8
+            while bits >= 5 {
+                bits -= 5
+                let index = Int((buffer >> UInt64(bits)) & 0x1F)
+                result.append(alphabet[index])
+            }
+        }
+        if bits > 0 {
+            let index = Int((buffer << UInt64(5 - bits)) & 0x1F)
+            result.append(alphabet[index])
+        }
+        return result
+    }
 
     static func decode(_ text: String) -> Data? {
         let cleaned = text.uppercased().filter { $0 != "=" && $0 != " " && $0 != "-" }

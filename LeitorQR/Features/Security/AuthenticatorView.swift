@@ -1,3 +1,4 @@
+import CoreImage
 import SwiftUI
 import UIKit
 
@@ -20,6 +21,7 @@ struct AuthenticatorView: View {
     @State private var copiedID: UUID?
     @State private var pendingDelete: OTPAccount?
     @State private var editingAccount: OTPAccount?
+    @State private var exportingAccount: OTPAccount?
     @State private var showAddSheet = false
     @State private var toastMessage: String?
     @State private var toastTask: Task<Void, Never>?
@@ -140,6 +142,12 @@ struct AuthenticatorView: View {
             }
             .preferredColorScheme(colorScheme)
         }
+        .sheet(item: $exportingAccount) { account in
+            OTPExportSheet(account: account) { message in
+                showToast(message)
+            }
+            .preferredColorScheme(colorScheme)
+        }
         .confirmationDialog(
             "删除「\(pendingDelete?.displayTitle ?? "")」？",
             isPresented: Binding(get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } }),
@@ -203,6 +211,11 @@ struct AuthenticatorView: View {
                                         copyCode(for: account, at: context.date)
                                     } label: {
                                         Label("复制验证码", systemImage: "doc.on.doc")
+                                    }
+                                    Button {
+                                        exportingAccount = account
+                                    } label: {
+                                        Label("迁移 / 导出", systemImage: "qrcode")
                                     }
                                     if account.kind == .hotp {
                                         Button {
@@ -269,29 +282,27 @@ struct AuthenticatorView: View {
         let isCopied = copiedID == account.id
         let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
 
-        return Button {
-            copyCode(for: account, at: now)
-        } label: {
-            VStack(alignment: .leading, spacing: 14) {
-                // 顶部：首字母金属徽标 + 服务商/账号 + 算法标签 + 右侧操作按钮
-                HStack(spacing: 12) {
-                    issuerBadge(for: account)
+        return VStack(alignment: .leading, spacing: 14) {
+            // 顶部：首字母金属徽标 + 服务商/账号 + 算法标签 + 右侧操作按钮
+            HStack(spacing: 12) {
+                issuerBadge(for: account)
 
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(account.displayTitle)
-                            .font(.system(size: 16, weight: .semibold, design: .rounded))
-                            .foregroundStyle(primaryInk)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(account.displayTitle)
+                        .font(.system(size: 16, weight: .semibold, design: .rounded))
+                        .foregroundStyle(primaryInk)
+                        .lineLimit(1)
+                    if !account.issuer.isEmpty && !account.accountName.isEmpty {
+                        Text(account.accountName)
+                            .font(.system(size: 12.5))
+                            .foregroundStyle(secondaryInk)
                             .lineLimit(1)
-                        if !account.issuer.isEmpty && !account.accountName.isEmpty {
-                            Text(account.accountName)
-                                .font(.system(size: 12.5))
-                                .foregroundStyle(secondaryInk)
-                                .lineLimit(1)
-                        }
                     }
+                }
 
-                    Spacer(minLength: 8)
+                Spacer(minLength: 8)
 
+                HStack(spacing: 8) {
                     Text(account.kind == .totp ? "TOTP" : "HOTP")
                         .font(.system(size: 10, weight: .bold, design: .monospaced))
                         .foregroundStyle(secondaryInk)
@@ -301,84 +312,105 @@ struct AuthenticatorView: View {
                             isDark ? Color.white.opacity(0.08) : Color.black.opacity(0.05),
                             in: Capsule()
                         )
-                }
 
-                // 底部：超大等宽验证码 + TOTP 倒计时圆环 / HOTP 刷新按钮
-                HStack(alignment: .center) {
-                    Text(grouped(code))
-                        .font(.system(size: 32, weight: .bold, design: .monospaced))
-                        .tracking(1.6)
-                        .foregroundStyle(isExpiring ? Color(hex: 0xEF4444) : primaryInk)
-                        .contentTransition(.numericText())
-                        .animation(.easeInOut(duration: 0.2), value: code)
-
-                    Spacer()
-
-                    if isCopied {
-                        HStack(spacing: 5) {
-                            Image(systemName: "checkmark")
-                                .font(.system(size: 11, weight: .bold))
-                            Text("已复制")
-                                .font(.system(size: 12, weight: .bold, design: .rounded))
-                        }
-                        .foregroundStyle(isDark ? Color(hex: 0x0D0D0F) : .white)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 7)
-                        .background(isDark ? Color.white : Color(hex: 0x0D0D0F), in: Capsule())
-                        .transition(.scale(scale: 0.85).combined(with: .opacity))
-                    } else if account.kind == .totp {
-                        ZStack {
-                            Circle()
-                                .stroke(primaryInk.opacity(0.12), lineWidth: 3)
-                            Circle()
-                                .trim(from: 0, to: fraction)
-                                .stroke(
-                                    isExpiring ? Color(hex: 0xEF4444) : primaryInk,
-                                    style: StrokeStyle(lineWidth: 3, lineCap: .round)
-                                )
-                                .rotationEffect(.degrees(-90))
-                            Text("\(remaining)")
-                                .font(.system(size: 11, weight: .bold).monospacedDigit())
-                                .foregroundStyle(isExpiring ? Color(hex: 0xEF4444) : primaryInk)
-                        }
-                        .frame(width: 34, height: 34)
-                        .animation(.linear(duration: 0.95), value: remaining)
-                    } else {
-                        Button {
-                            advanceHOTPCounter(for: account)
-                        } label: {
-                            Image(systemName: "arrow.clockwise")
-                                .font(.system(size: 13.5, weight: .bold))
-                                .foregroundStyle(primaryInk)
-                                .frame(width: 34, height: 34)
-                                .background(
-                                    isDark ? Color.white.opacity(0.10) : Color.black.opacity(0.06),
-                                    in: Circle()
-                                )
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("生成下一个验证码")
+                    Button {
+                        exportingAccount = account
+                    } label: {
+                        Image(systemName: "square.and.arrow.up")
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(secondaryInk)
+                            .frame(width: 30, height: 30)
+                            .background(
+                                isDark ? Color.white.opacity(0.08) : Color.black.opacity(0.05),
+                                in: Circle()
+                            )
+                            .contentShape(Circle())
                     }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("迁移或导出 \(account.displayTitle)")
                 }
             }
-            .padding(16)
-            .background(cardSurface, in: shape)
-            .overlay(
-                shape.strokeBorder(
-                    isCopied ? primaryInk.opacity(0.75) : cardStroke,
-                    lineWidth: isCopied ? 1.4 : 0.85
-                )
-            )
-            .shadow(
-                color: Color.black.opacity(isDark ? 0.24 : 0.05),
-                radius: 10,
-                y: 4
-            )
-            .contentShape(shape)
+
+            // 底部：超大等宽验证码 + TOTP 倒计时圆环 / HOTP 刷新按钮
+            HStack(alignment: .center) {
+                Text(grouped(code))
+                    .font(.system(size: 32, weight: .bold, design: .monospaced))
+                    .tracking(1.6)
+                    .foregroundStyle(isExpiring ? Color(hex: 0xEF4444) : primaryInk)
+                    .contentTransition(.numericText())
+                    .animation(.easeInOut(duration: 0.2), value: code)
+
+                Spacer()
+
+                if isCopied {
+                    HStack(spacing: 5) {
+                        Image(systemName: "checkmark")
+                            .font(.system(size: 11, weight: .bold))
+                        Text("已复制")
+                            .font(.system(size: 12, weight: .bold, design: .rounded))
+                    }
+                    .foregroundStyle(isDark ? Color(hex: 0x0D0D0F) : .white)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 7)
+                    .background(isDark ? Color.white : Color(hex: 0x0D0D0F), in: Capsule())
+                    .transition(.scale(scale: 0.85).combined(with: .opacity))
+                } else if account.kind == .totp {
+                    ZStack {
+                        Circle()
+                            .stroke(primaryInk.opacity(0.12), lineWidth: 3)
+                        Circle()
+                            .trim(from: 0, to: fraction)
+                            .stroke(
+                                isExpiring ? Color(hex: 0xEF4444) : primaryInk,
+                                style: StrokeStyle(lineWidth: 3, lineCap: .round)
+                            )
+                            .rotationEffect(.degrees(-90))
+                        Text("\(remaining)")
+                            .font(.system(size: 11, weight: .bold).monospacedDigit())
+                            .foregroundStyle(isExpiring ? Color(hex: 0xEF4444) : primaryInk)
+                    }
+                    .frame(width: 34, height: 34)
+                    .animation(.linear(duration: 0.95), value: remaining)
+                } else {
+                    Button {
+                        advanceHOTPCounter(for: account)
+                    } label: {
+                        Image(systemName: "arrow.clockwise")
+                            .font(.system(size: 13.5, weight: .bold))
+                            .foregroundStyle(primaryInk)
+                            .frame(width: 34, height: 34)
+                            .background(
+                                isDark ? Color.white.opacity(0.10) : Color.black.opacity(0.06),
+                                in: Circle()
+                            )
+                            .contentShape(Circle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("生成下一个验证码")
+                }
+            }
         }
-        .buttonStyle(PressableButtonStyle(scale: 0.985))
+        .padding(16)
+        .background(cardSurface, in: shape)
+        .overlay(
+            shape.strokeBorder(
+                isCopied ? primaryInk.opacity(0.75) : cardStroke,
+                lineWidth: isCopied ? 1.4 : 0.85
+            )
+        )
+        .shadow(
+            color: Color.black.opacity(isDark ? 0.24 : 0.05),
+            radius: 10,
+            y: 4
+        )
+        .contentShape(shape)
+        .onTapGesture {
+            copyCode(for: account, at: now)
+        }
+        .accessibilityElement(children: .combine)
         .accessibilityLabel("\(account.displayTitle)，验证码 \(code)")
         .accessibilityHint("轻点复制验证码")
+        .accessibilityAddTraits(.isButton)
     }
 
     private func issuerBadge(for account: OTPAccount) -> some View {
@@ -888,5 +920,247 @@ private struct EditOTPAccountSheet: View {
                 }
             }
         }
+    }
+}
+
+// MARK: - 验证器迁移 / 导出弹窗（二维码 + 复制链接）
+
+private struct OTPExportSheet: View {
+    let account: OTPAccount
+    let onNotice: (String) -> Void
+
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var colorScheme
+
+    @State private var showFullURI = false
+
+    private var isDark: Bool { colorScheme == .dark }
+    private var canvasColor: Color { isDark ? Color(hex: 0x070709) : Color(hex: 0xF5F5F7) }
+    private var cardSurface: Color { isDark ? Color(hex: 0x131316) : Color.white }
+    private var cardStroke: Color { isDark ? Color.white.opacity(0.11) : Color.black.opacity(0.08) }
+    private var primaryInk: Color { isDark ? .white : Color(hex: 0x0D0D0F) }
+    private var secondaryInk: Color { isDark ? Color.white.opacity(0.58) : Color.black.opacity(0.52) }
+
+    private var exportURI: String { account.otpAuthURI }
+    private var qrImage: UIImage? { Self.makeQRCode(from: exportURI, dimension: 640) }
+
+    private var parameterSummary: String {
+        let typeText = account.kind == .totp ? "TOTP" : "HOTP"
+        let timing = account.kind == .totp ? "\(account.period) 秒" : "计数 #\(account.counter)"
+        return "\(typeText) · \(account.digits) 位 · \(timing)"
+    }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: 18) {
+                    // 账号信息头部
+                    HStack(spacing: 12) {
+                        ZStack {
+                            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                .fill(
+                                    LinearGradient(
+                                        colors: isDark
+                                            ? [Color(hex: 0x2A2A30), Color(hex: 0x18181C)]
+                                            : [Color(hex: 0x1E1E22), Color(hex: 0x0B0B0D)],
+                                        startPoint: .topLeading,
+                                        endPoint: .bottomTrailing
+                                    )
+                                )
+                                .frame(width: 44, height: 44)
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                        .strokeBorder(Color.white.opacity(0.14), lineWidth: 0.7)
+                                )
+                            let initial = account.displayTitle.trimmingCharacters(in: .whitespaces).prefix(1).uppercased()
+                            if initial.isEmpty {
+                                Image(systemName: "key.fill")
+                                    .font(.system(size: 17, weight: .semibold))
+                                    .foregroundStyle(.white)
+                            } else {
+                                Text(initial)
+                                    .font(.system(size: 18, weight: .bold, design: .rounded))
+                                    .foregroundStyle(.white)
+                            }
+                        }
+
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(account.displayTitle)
+                                .font(.system(size: 17, weight: .bold, design: .rounded))
+                                .foregroundStyle(primaryInk)
+                                .lineLimit(1)
+                            if !account.issuer.isEmpty && !account.accountName.isEmpty {
+                                Text(account.accountName)
+                                    .font(.system(size: 13))
+                                    .foregroundStyle(secondaryInk)
+                                    .lineLimit(1)
+                            }
+                            Text(parameterSummary)
+                                .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                                .foregroundStyle(secondaryInk)
+                        }
+
+                        Spacer()
+                    }
+                    .padding(14)
+                    .background(cardSurface, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 18, style: .continuous)
+                            .strokeBorder(cardStroke, lineWidth: 0.85)
+                    )
+
+                    // 标准 otpauth:// 二维码卡片（固定白底确保跨设备扫码识别率）
+                    VStack(spacing: 12) {
+                        ZStack {
+                            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                                .fill(Color.white)
+                                .frame(width: 244, height: 244)
+                                .shadow(color: .black.opacity(isDark ? 0.35 : 0.08), radius: 14, y: 6)
+
+                            if let qrImage {
+                                Image(uiImage: qrImage)
+                                    .interpolation(.none)
+                                    .resizable()
+                                    .scaledToFit()
+                                    .frame(width: 212, height: 212)
+                            } else {
+                                VStack(spacing: 8) {
+                                    Image(systemName: "exclamationmark.triangle")
+                                        .font(.system(size: 28, weight: .light))
+                                        .foregroundStyle(.black.opacity(0.6))
+                                    Text("二维码生成失败")
+                                        .font(.system(size: 13, weight: .medium))
+                                        .foregroundStyle(.black.opacity(0.6))
+                                }
+                            }
+                        }
+
+                        Text("用其他手机或验证器 App 扫描此二维码即可添加")
+                            .font(.system(size: 12.5, weight: .medium))
+                            .foregroundStyle(secondaryInk)
+                            .multilineTextAlignment(.center)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 10)
+
+                    // 安全提醒胶囊
+                    HStack(spacing: 8) {
+                        Image(systemName: "exclamationmark.shield.fill")
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(Color(hex: 0xEF4444))
+                        Text("二维码包含明文密钥，请勿截屏外传")
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundStyle(primaryInk)
+                        Spacer(minLength: 0)
+                    }
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 11)
+                    .background(
+                        Color(hex: 0xEF4444).opacity(isDark ? 0.14 : 0.08),
+                        in: RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            .strokeBorder(Color(hex: 0xEF4444).opacity(0.28), lineWidth: 0.8)
+                    )
+
+                    // 脱敏 / 明文 URI 预览
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack {
+                            Text("迁移链接 (otpauth://)")
+                                .font(.system(size: 12, weight: .semibold))
+                                .foregroundStyle(secondaryInk)
+                            Spacer()
+                            Button {
+                                showFullURI.toggle()
+                            } label: {
+                                HStack(spacing: 4) {
+                                    Image(systemName: showFullURI ? "eye.slash" : "eye")
+                                        .font(.system(size: 11.5, weight: .semibold))
+                                    Text(showFullURI ? "隐藏密钥" : "显示完整")
+                                        .font(.system(size: 12, weight: .semibold))
+                                }
+                                .foregroundStyle(primaryInk)
+                            }
+                            .buttonStyle(.plain)
+                        }
+
+                        Text(showFullURI ? exportURI : account.maskedOTPAuthURI)
+                            .font(.system(size: 12, design: .monospaced))
+                            .foregroundStyle(primaryInk.opacity(0.88))
+                            .lineLimit(3)
+                            .textSelection(.enabled)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .padding(14)
+                    .background(cardSurface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 16, style: .continuous)
+                            .strokeBorder(cardStroke, lineWidth: 0.85)
+                    )
+
+                    // 主操作按钮：复制迁移链接
+                    Button {
+                        copyExportURI()
+                    } label: {
+                        HStack(spacing: 8) {
+                            Image(systemName: "doc.on.doc")
+                                .font(.system(size: 14.5, weight: .bold))
+                            Text("复制迁移链接")
+                                .font(.system(size: 15.5, weight: .bold, design: .rounded))
+                        }
+                        .foregroundStyle(isDark ? Color(hex: 0x0D0D0F) : .white)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 52)
+                        .background(isDark ? Color.white : Color(hex: 0x0D0D0F), in: Capsule())
+                        .shadow(color: .black.opacity(isDark ? 0.30 : 0.14), radius: 12, y: 5)
+                    }
+                    .buttonStyle(PressableButtonStyle(scale: 0.97))
+                    .padding(.top, 2)
+                }
+                .padding(.horizontal, 18)
+                .padding(.top, 12)
+                .padding(.bottom, 28)
+            }
+            .background(canvasColor.ignoresSafeArea())
+            .navigationTitle("迁移 / 导出")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("完成") { dismiss() }
+                        .fontWeight(.semibold)
+                        .foregroundStyle(primaryInk)
+                }
+            }
+        }
+    }
+
+    private func copyExportURI() {
+        UIPasteboard.general.setItems(
+            [[UIPasteboard.typeAutomatic: exportURI]],
+            options: [.localOnly: true, .expirationDate: Date().addingTimeInterval(60)]
+        )
+        UINotificationFeedbackGenerator().notificationOccurred(.success)
+        onNotice("已复制迁移链接（60 秒后自动清除）")
+    }
+
+    private static func makeQRCode(from string: String, dimension: CGFloat) -> UIImage? {
+        guard let data = string.data(using: .utf8),
+              let filter = CIFilter(name: "CIQRCodeGenerator") else {
+            return nil
+        }
+        filter.setValue(data, forKey: "inputMessage")
+        filter.setValue("M", forKey: "inputCorrectionLevel")
+        guard let output = filter.outputImage else { return nil }
+
+        let scaleX = dimension / output.extent.width
+        let scaleY = dimension / output.extent.height
+        let scaled = output.transformed(by: CGAffineTransform(scaleX: scaleX, y: scaleY))
+
+        let context = CIContext()
+        guard let cgImage = context.createCGImage(scaled, from: scaled.extent) else {
+            return nil
+        }
+        return UIImage(cgImage: cgImage)
     }
 }
